@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="inbox_ai_app_label">Inbox AI</string>
+    <string name="inbox_ai_channel_name">Message summaries</string>
+    <string name="inbox_ai_download_channel">Model downloads</string>
+    <string name="inbox_ai_download_notification">Downloading Inbox AI model</string>
+    <string name="inbox_ai_copy_summary">Copy summary</string>
+    <string name="inbox_ai_copy_message">Copy message</string>
+    <string name="inbox_ai_open_app">Open app</string>
+    <string name="inbox_ai_save_summary">Save</string>
+    <string name="inbox_ai_unsave">Unsave</string>
+    <string name="inbox_ai_saved">Summary saved</string>
+    <string name="inbox_ai_unsaved">Removed from saved</string>
+    <string name="inbox_ai_copied_summary">Summary copied</string>
+    <string name="inbox_ai_copied_message">Message copied</string>
+    <string name="inbox_ai_copied_number">Number copied</string>
+    <string name="inbox_ai_no_phone">No phone number found</string>
+    <string name="inbox_ai_call_back">Call back</string>
+    <string name="inbox_ai_copy_number">Copy number</string>
+    <string name="inbox_ai_dismiss">Dismiss</string>
+    <string name="inbox_ai_export_done">Saved summaries copied</string>
+    <string name="inbox_ai_export_empty">No saved summaries</string>
+    <string name="inbox_ai_export_failed">Export failed</string>
+</resources>

@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.bmobile.inboxai">
+
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.READ_SMS" />
+    <uses-permission android:name="android.permission.RECEIVE_SMS" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <application
+        android:name=".InboxApplication"
+        android:label="@string/inbox_ai_app_label"
+        android:allowBackup="false"
+        android:supportsRtl="true"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:usesCleartextTraffic="false"
+        android:theme="@android:style/Theme.DeviceDefault">
+
+        <activity
+            android:name=".ui.InboxSummaryDetailActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.DeviceDefault.Dialog" />
+
+        <service
+            android:name=".ingest.MessageNotificationListenerService"
+            android:exported="true"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".download.ModelDownloadService"
+            android:exported="true"
+            android:foregroundServiceType="dataSync">
+            <intent-filter>
+                <action android:name="com.bmobile.inboxai.action.DOWNLOAD_MODEL" />
+            </intent-filter>
+        </service>
+
+        <receiver
+            android:name=".ingest.SmsIngestReceiver"
+            android:exported="true"
+            android:permission="android.permission.BROADCAST_SMS">
+            <intent-filter android:priority="999">
+                <action android:name="android.provider.Telephony.SMS_RECEIVED" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".ingest.DebugIngestReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.bmobile.inboxai.action.DEBUG_INGEST" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".download.ModelDownloadReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.bmobile.inboxai.action.DOWNLOAD_MODEL" />
+                <action android:name="com.bmobile.inboxai.action.ERASE_ALL" />
+                <action android:name="com.bmobile.inboxai.action.SETTINGS_CHANGED" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".InboxCopyReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".InboxNotificationActionReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+        <provider
+            android:name=".InboxStatusProvider"
+            android:authorities="com.bmobile.inboxai.status"
+            android:exported="true"
+            android:grantUriPermissions="false" />
+
+        <provider
+            android:name=".InboxFeedProvider"
+            android:authorities="com.bmobile.inboxai.feed"
+            android:exported="true"
+            android:grantUriPermissions="false" />
+    </application>
+</manifest>

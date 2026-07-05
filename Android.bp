@@ -1,0 +1,18 @@
+// BMobile Inbox AI — offline message summarizer, no launcher icon.
+
+android_app {
+    name: "BMobileInboxAi",
+    srcs: ["src/**/*.java"],
+    resource_dirs: ["res"],
+    asset_dirs: ["assets"],
+    manifest: "AndroidManifest.xml",
+    platform_apis: true,
+    certificate: "testkey",
+    product_specific: true,
+    compile_multilib: "64",
+    jni_libs: ["libbmobile_tutor_llama_jni"],
+    use_embedded_native_libs: true,
+    static_libs: [
+        "androidx.appcompat_appcompat",
+    ],
+}

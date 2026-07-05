@@ -1,0 +1,151 @@
+/*
+ * Copyright (C) 2026 BMobile
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ */
+package com.bmobile.inboxai;
+
+import android.os.Handler;
+import android.os.HandlerThread;
+import android.text.TextUtils;
+import android.util.Log;
+
+import com.bmobile.inboxai.database.MessageRecord;
+import com.bmobile.inboxai.database.MessageStore;
+import com.bmobile.inboxai.download.ModelStorage;
+import com.bmobile.inboxai.inference.InboxLlamaRuntime;
+import com.bmobile.inboxai.ingest.CallIngestFilter;
+import com.bmobile.inboxai.ingest.PrivacyFilter;
+import com.bmobile.inboxai.overlay.InboxSummaryOverlay;
+
+/** Dedupe, filter, LLM/heuristic summary, persist. */
+public final class SummaryPipeline {
+
+    private static final String TAG = "InboxAI";
+    private static final long DEDUPE_WINDOW_MS = 120_000L;
+
+    private final android.content.Context mContext;
+    private final MessageStore mStore;
+    private final Handler mWorker;
+
+    public SummaryPipeline(android.content.Context context) {
+        mContext = context;
+        mStore = new MessageStore(context);
+        HandlerThread thread = new HandlerThread("InboxSummaryWorker");
+        thread.start();
+        mWorker = new Handler(thread.getLooper());
+    }
+
+    public static final class IngestRequest {
+        public final String sourceType;
+        public final String packageName;
+        public final String sender;
+        public final String title;
+        public final String body;
+        public final String sourceKey;
+        public final long timestamp;
+
+        public IngestRequest(String sourceType, String packageName, String sender, String title,
+                String body, String sourceKey, long timestamp) {
+            this.sourceType = sourceType;
+            this.packageName = packageName;
+            this.sender = sender;
+            this.title = title;
+            this.body = body;
+            this.sourceKey = sourceKey;
+            this.timestamp = timestamp;
+        }
+    }
+
+    public void submit(IngestRequest request) {
+        mWorker.post(() -> process(request));
+    }
+
+    private void process(IngestRequest request) {
+        if (!InboxSettings.isEnabled(mContext)) {
+            return;
+        }
+        if (InboxSettings.SOURCE_CALL.equals(request.sourceType) && !InboxSettings.ingestCalls(mContext)) {
+            return;
+        }
+        final String hash = hashContent(request);
+        if (mStore.hasRecentDuplicate(request.sourceKey, hash, DEDUPE_WINDOW_MS)) {
+            return;
+        }
+        int mode = ModelStorage.resolveInferenceMode(mContext, InboxModelSettings.getModelMode(mContext));
+        if (mode != InboxModelSettings.MODE_NONE) {
+            OfflinePolicy.assertOfflineThread(TAG);
+            InboxLlamaRuntime.getInstance().summarize(
+                    mContext, request.sender, request.title, request.body,
+                    new InboxLlamaRuntime.SummarizeCallback() {
+                        @Override
+                        public void onComplete(String summary) {
+                            mWorker.post(() -> persist(request, hash, summary));
+                        }
+
+                        @Override
+                        public void onError(String message) {
+                            mWorker.post(() -> persist(request, hash, buildHeuristicSummary(request)));
+                        }
+                    });
+            return;
+        }
+        persist(request, hash, buildHeuristicSummary(request));
+    }
+
+    private void persist(IngestRequest request, String hash, String summary) {
+        MessageRecord record = new MessageRecord();
+        record.sourceType = request.sourceType;
+        record.packageName = request.packageName;
+        record.sender = safe(request.sender);
+        record.title = safe(request.title);
+        record.rawBody = PrivacyFilter.redactForStorage(request.body);
+        record.summary = summary;
+        record.timestamp = request.timestamp > 0 ? request.timestamp : System.currentTimeMillis();
+        record.sourceKey = request.sourceKey;
+        record.contentHash = hash;
+        long id = mStore.insert(record);
+        record.id = id;
+        if (InboxSettings.diagnostics(mContext)) {
+            Log.i(TAG, "Stored message id=" + id + " summary=" + summary);
+        }
+        mContext.sendBroadcast(new android.content.Intent(InboxSettings.ACTION_FEED_CHANGED)
+                .setPackage(InboxSettings.PACKAGE_NAME));
+        if (InboxSettings.isOutputNotif(mContext)) {
+            SummaryNotifier.post(mContext, record, id);
+        }
+        if (InboxSettings.isOutputOverlay(mContext)) {
+            InboxSummaryOverlay.show(mContext, record);
+        }
+        mStore.purgeOldUnsaved(InboxSettings.getRetentionDays(mContext));
+    }
+
+    private static String buildHeuristicSummary(IngestRequest request) {
+        if (InboxSettings.SOURCE_CALL.equals(request.sourceType)) {
+            return CallIngestFilter.heuristicSummary(request.title, request.body);
+        }
+        String who = !TextUtils.isEmpty(request.sender) ? request.sender
+                : !TextUtils.isEmpty(request.title) ? request.title : "Unknown";
+        String body = request.body;
+        if (TextUtils.isEmpty(body)) {
+            body = request.title;
+        }
+        if (TextUtils.isEmpty(body)) {
+            return "Message from " + who;
+        }
+        body = body.replace('\n', ' ').trim();
+        if (body.length() > 80) {
+            body = body.substring(0, 77) + "...";
+        }
+        return who + ": " + body;
+    }
+
+    private static String hashContent(IngestRequest request) {
+        String raw = safe(request.title) + "|" + safe(request.body);
+        return Integer.toHexString(raw.hashCode());
+    }
+
+    private static String safe(String value) {
+        return value == null ? "" : value.trim();
+    }
+}
