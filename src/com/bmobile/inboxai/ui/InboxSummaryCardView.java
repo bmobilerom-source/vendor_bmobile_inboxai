@@ -42,6 +42,7 @@ public final class InboxSummaryCardView extends FrameLayout {
     private View mExpandedSection;
     private TextView mCollapsedTitle;
     private TextView mChevron;
+    private TextView mClose;
     private TextView mTitle;
     private TextView mSummary;
     private TextView mBody;
@@ -68,6 +69,7 @@ public final class InboxSummaryCardView extends FrameLayout {
         mExpandedSection = findViewById(R.id.inbox_card_expanded);
         mCollapsedTitle = findViewById(R.id.inbox_card_collapsed_title);
         mChevron = findViewById(R.id.inbox_card_chevron);
+        mClose = findViewById(R.id.inbox_card_close);
         mTitle = findViewById(R.id.inbox_summary_title);
         mSummary = findViewById(R.id.inbox_summary_text);
         mBody = findViewById(R.id.inbox_summary_body);
@@ -81,6 +83,11 @@ public final class InboxSummaryCardView extends FrameLayout {
         Button dismiss = findViewById(R.id.inbox_card_dismiss);
 
         mHeader.setOnClickListener(v -> toggleExpanded(true));
+        mClose.setOnClickListener(v -> {
+            if (mCallback != null) {
+                mCallback.onDismiss();
+            }
+        });
         copySummary.setOnClickListener(v -> InboxCopyHelper.copySummary(getContext(), mRecord));
         copyMessage.setOnClickListener(v -> InboxCopyHelper.copyMessage(getContext(), mRecord));
         openApp.setOnClickListener(v -> openSourceApp());

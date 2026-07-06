@@ -62,6 +62,9 @@ public final class InboxPackageAllowlist {
         if (InboxSettings.SOURCE_CALL.equals(sourceType)) {
             return InboxSettings.ingestCalls(context);
         }
+        if (isNoisePackage(packageName)) {
+            return false;
+        }
         if (!isAllowlistEnabled(context)) {
             return true;
         }
@@ -69,6 +72,27 @@ public final class InboxPackageAllowlist {
             return false;
         }
         return getAllowedPackages(context).contains(packageName.toLowerCase(Locale.US));
+    }
+
+    /** System / ROM noise — never summarize even when allowlist is off. */
+    public static boolean isNoisePackage(String packageName) {
+        if (TextUtils.isEmpty(packageName)) {
+            return true;
+        }
+        String pkg = packageName.toLowerCase(Locale.US);
+        if (InboxSettings.PACKAGE_NAME.equals(pkg)) {
+            return true;
+        }
+        switch (pkg) {
+            case "android":
+            case "com.android.systemui":
+            case "com.android.settings":
+            case "com.android.server.telecom":
+            case "com.android.vending":
+                return true;
+            default:
+                return pkg.startsWith("com.android.internal");
+        }
     }
 
     public static String formatDefaultList() {

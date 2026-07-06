@@ -9,9 +9,11 @@ import com.bmobile.inboxai.download.ModelCatalog;
 
 public final class SummaryPromptBuilder {
 
-    private static final String SYSTEM = "Summarize this message in one short sentence. "
-            + "Say who it is from and what action is needed. British English. "
-            + "Do not invent details. If guessing, add \"Remember to fact check.\"";
+    private static final String SYSTEM =
+            "You write one short notification summary sentence. "
+                    + "State who sent it and what they want. "
+                    + "No greetings, no disclaimers, no mention of AI. "
+                    + "Use British English spelling.";
 
     private SummaryPromptBuilder() {}
 
@@ -22,7 +24,7 @@ public final class SummaryPromptBuilder {
         if (content.isEmpty()) {
             content = title != null ? title : "";
         }
-        String user = "From: " + from + "\nMessage: " + content;
+        String user = "From: " + from + "\nMessage: " + content + "\nSummary:";
         return ModelPromptBuilder.buildPrompt(entry, SYSTEM, "", user);
     }
 }

@@ -28,7 +28,11 @@ public final class InboxNotifications {
         NotificationChannel channel = new NotificationChannel(
                 CHANNEL_DOWNLOAD,
                 context.getString(R.string.inbox_ai_download_channel),
-                NotificationManager.IMPORTANCE_LOW);
+                NotificationManager.IMPORTANCE_MIN);
+        channel.setShowBadge(false);
+        channel.enableVibration(false);
+        channel.setSound(null, null);
+        channel.setDescription(context.getString(R.string.inbox_ai_download_channel_desc));
         nm.createNotificationChannel(channel);
     }
 
@@ -38,9 +42,17 @@ public final class InboxNotifications {
                 .setSmallIcon(android.R.drawable.stat_sys_download)
                 .setContentTitle(context.getString(R.string.inbox_ai_download_notification))
                 .setOngoing(true)
-                .setOnlyAlertOnce(true);
+                .setOnlyAlertOnce(true)
+                .setSilent(true)
+                .setLocalOnly(true)
+                .setCategory(Notification.CATEGORY_PROGRESS)
+                .setVisibility(Notification.VISIBILITY_SECRET)
+                .setPriority(Notification.PRIORITY_MIN);
         if (progress > 0) {
             builder.setContentText(progress + "%");
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            builder.setAllowSystemGeneratedContextualActions(false);
         }
         return builder.build();
     }

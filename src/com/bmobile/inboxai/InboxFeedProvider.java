@@ -37,6 +37,18 @@ public final class InboxFeedProvider extends ContentProvider {
             "display_line",
     };
 
+    private static final String[] COLUMNS_WITH_RAW = {
+            "id",
+            "source_type",
+            "sender",
+            "title",
+            "raw_body",
+            "summary",
+            "timestamp",
+            "saved",
+            "display_line",
+    };
+
     @Override
     public boolean onCreate() {
         return true;
@@ -58,6 +70,8 @@ public final class InboxFeedProvider extends ContentProvider {
             }
         }
         String packageFilter = uri.getQueryParameter("package");
+        boolean includeRaw = "1".equals(uri.getQueryParameter("include_raw"))
+                || InboxSettings.diagnostics(getContext());
         MessageStore store = new MessageStore(getContext());
         List<MessageRecord> records;
         if (!TextUtils.isEmpty(packageFilter)) {
@@ -70,23 +84,38 @@ public final class InboxFeedProvider extends ContentProvider {
         } else {
             records = store.queryRecent(limit, savedOnly);
         }
-        MatrixCursor cursor = new MatrixCursor(COLUMNS);
+        String[] columns = includeRaw ? COLUMNS_WITH_RAW : COLUMNS;
+        MatrixCursor cursor = new MatrixCursor(columns);
         DateFormat fmt = DateFormat.getTimeInstance(DateFormat.SHORT, Locale.getDefault());
         for (MessageRecord record : records) {
             String line = fmt.format(new Date(record.timestamp)) + " · " + record.summary;
             if (record.saved) {
                 line = "★ " + line;
             }
-            cursor.addRow(new Object[] {
-                    record.id,
-                    record.sourceType,
-                    record.sender,
-                    record.title,
-                    record.summary,
-                    record.timestamp,
-                    record.saved ? 1 : 0,
-                    line,
-            });
+            if (includeRaw) {
+                cursor.addRow(new Object[] {
+                        record.id,
+                        record.sourceType,
+                        record.sender,
+                        record.title,
+                        record.rawBody,
+                        record.summary,
+                        record.timestamp,
+                        record.saved ? 1 : 0,
+                        line,
+                });
+            } else {
+                cursor.addRow(new Object[] {
+                        record.id,
+                        record.sourceType,
+                        record.sender,
+                        record.title,
+                        record.summary,
+                        record.timestamp,
+                        record.saved ? 1 : 0,
+                        line,
+                });
+            }
         }
         return cursor;
     }

@@ -13,6 +13,7 @@ import android.widget.Toast;
 
 import com.bmobile.inboxai.database.MessageRecord;
 import com.bmobile.inboxai.database.MessageStore;
+import com.bmobile.inboxai.overlay.InboxSummaryOverlay;
 import com.bmobile.inboxai.ui.InboxCopyHelper;
 
 /** Notification quick actions: save, dismiss, copy. */
@@ -39,6 +40,7 @@ public final class InboxNotificationActionReceiver extends BroadcastReceiver {
             if (nm != null && notifId >= 0) {
                 nm.cancel(notifId);
             }
+            InboxSummaryOverlay.dismiss();
             return;
         }
         MessageRecord record = new MessageStore(context).getById(id);

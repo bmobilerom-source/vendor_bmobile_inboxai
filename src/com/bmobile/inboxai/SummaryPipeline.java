@@ -14,8 +14,11 @@ import com.bmobile.inboxai.database.MessageRecord;
 import com.bmobile.inboxai.database.MessageStore;
 import com.bmobile.inboxai.download.ModelStorage;
 import com.bmobile.inboxai.inference.InboxLlamaRuntime;
+import com.bmobile.inboxai.inference.LlmResponseCleaner;
 import com.bmobile.inboxai.ingest.CallIngestFilter;
 import com.bmobile.inboxai.ingest.PrivacyFilter;
+import com.bmobile.inboxai.overlay.InboxOverlayPolicy;
+import com.bmobile.inboxai.overlay.InboxSummaryFallback;
 import com.bmobile.inboxai.overlay.InboxSummaryOverlay;
 
 /** Dedupe, filter, LLM/heuristic summary, persist. */
@@ -80,7 +83,10 @@ public final class SummaryPipeline {
                     new InboxLlamaRuntime.SummarizeCallback() {
                         @Override
                         public void onComplete(String summary) {
-                            mWorker.post(() -> persist(request, hash, summary));
+                            mWorker.post(() -> {
+                                String text = chooseSummary(request, summary);
+                                persist(request, hash, text);
+                            });
                         }
 
                         @Override
@@ -91,6 +97,18 @@ public final class SummaryPipeline {
             return;
         }
         persist(request, hash, buildHeuristicSummary(request));
+    }
+
+    private static String chooseSummary(IngestRequest request, String llmSummary) {
+        String text = llmSummary;
+        if (LlmResponseCleaner.looksLikeRefusal(text)
+                || LlmResponseCleaner.looksLikeLowQuality(text)
+                || LlmResponseCleaner.looksUnrelatedToMessage(
+                        text, request.sender, request.title, request.body)
+                || TextUtils.isEmpty(text)) {
+            return buildHeuristicSummary(request);
+        }
+        return text;
     }
 
     private void persist(IngestRequest request, String hash, String summary) {
@@ -112,17 +130,30 @@ public final class SummaryPipeline {
         mContext.sendBroadcast(new android.content.Intent(InboxSettings.ACTION_FEED_CHANGED)
                 .setPackage(InboxSettings.PACKAGE_NAME));
         if (InboxSettings.isOutputNotif(mContext)) {
-            SummaryNotifier.post(mContext, record, id);
+            boolean overlayActive = InboxSettings.isOutputOverlay(mContext)
+                    && android.provider.Settings.canDrawOverlays(mContext);
+            boolean overlayBlocked = overlayActive
+                    && InboxOverlayPolicy.isOverlaySuppressedByForeground(mContext);
+            if (!overlayActive || overlayBlocked) {
+                SummaryNotifier.post(mContext, record, id);
+            }
         }
         if (InboxSettings.isOutputOverlay(mContext)) {
-            InboxSummaryOverlay.show(mContext, record);
+            boolean overlayBlocked =
+                    InboxOverlayPolicy.isOverlaySuppressedByForeground(mContext);
+            if (overlayBlocked) {
+                InboxSummaryFallback.showToastSummary(mContext, record);
+            } else {
+                InboxSummaryOverlay.show(mContext, record);
+            }
         }
         mStore.purgeOldUnsaved(InboxSettings.getRetentionDays(mContext));
     }
 
     private static String buildHeuristicSummary(IngestRequest request) {
         if (InboxSettings.SOURCE_CALL.equals(request.sourceType)) {
-            return CallIngestFilter.heuristicSummary(request.title, request.body);
+            String who = !TextUtils.isEmpty(request.sender) ? request.sender : request.title;
+            return CallIngestFilter.heuristicSummary(who, request.body);
         }
         String who = !TextUtils.isEmpty(request.sender) ? request.sender
                 : !TextUtils.isEmpty(request.title) ? request.title : "Unknown";
@@ -134,6 +165,7 @@ public final class SummaryPipeline {
             return "Message from " + who;
         }
         body = body.replace('\n', ' ').trim();
+        body = body.replaceAll("\\s*\\[[A-Z0-9_]+\\]\\s*", " ").trim();
         if (body.length() > 80) {
             body = body.substring(0, 77) + "...";
         }

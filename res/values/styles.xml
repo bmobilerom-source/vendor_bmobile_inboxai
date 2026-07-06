@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="InboxOverlayTextCollapsed" parent="@android:style/TextAppearance.Material">
+        <item name="android:textSize">@dimen/inbox_overlay_collapsed_text_size</item>
+        <item name="android:lineSpacingMultiplier">1.15</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">?android:attr/textColorPrimary</item>
+    </style>
+
+    <style name="InboxOverlayTextTitle" parent="@android:style/TextAppearance.Material">
+        <item name="android:textSize">@dimen/inbox_overlay_title_text_size</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">?android:attr/textColorPrimary</item>
+    </style>
+
+    <style name="InboxOverlayTextSummary" parent="@android:style/TextAppearance.Material">
+        <item name="android:textSize">@dimen/inbox_overlay_summary_text_size</item>
+        <item name="android:lineSpacingMultiplier">1.2</item>
+        <item name="android:textColor">?android:attr/textColorPrimary</item>
+    </style>
+
+    <style name="InboxOverlayTextBody" parent="@android:style/TextAppearance.Material">
+        <item name="android:textSize">@dimen/inbox_overlay_body_text_size</item>
+        <item name="android:lineSpacingMultiplier">1.2</item>
+        <item name="android:textColor">?android:attr/textColorSecondary</item>
+    </style>
+</resources>

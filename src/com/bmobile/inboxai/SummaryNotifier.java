@@ -31,7 +31,8 @@ final class SummaryNotifier {
             NotificationChannel channel = new NotificationChannel(
                     CHANNEL_ID,
                     context.getString(R.string.inbox_ai_channel_name),
-                    NotificationManager.IMPORTANCE_DEFAULT);
+                    NotificationManager.IMPORTANCE_LOW);
+            channel.setShowBadge(false);
             nm.createNotificationChannel(channel);
         }
         int notifId = (int) (id & 0xFFFF);
@@ -56,6 +57,10 @@ final class SummaryNotifier {
                         .setContentText(record.title)
                         .setContentIntent(contentIntent)
                         .setAutoCancel(true)
+                        .setOnlyAlertOnce(true)
+                        .setSilent(true)
+                        .setLocalOnly(true)
+                        .setCategory(Notification.CATEGORY_STATUS)
                         .addAction(new Notification.Action.Builder(
                                 null, context.getString(R.string.inbox_ai_copy_summary),
                                 copyPending).build())

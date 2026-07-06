@@ -5,14 +5,22 @@
         android:id="@+id/inbox_card_root"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/inbox_overlay_margin_horizontal"
+        android:layout_marginEnd="@dimen/inbox_overlay_margin_horizontal"
         android:orientation="vertical"
-        android:padding="12dp"
-        android:background="@android:drawable/dialog_holo_light_frame">
+        android:paddingStart="@dimen/inbox_overlay_padding_horizontal"
+        android:paddingEnd="@dimen/inbox_overlay_padding_horizontal"
+        android:paddingTop="@dimen/inbox_overlay_padding_vertical"
+        android:paddingBottom="@dimen/inbox_overlay_padding_vertical"
+        android:minHeight="@dimen/inbox_overlay_min_height"
+        android:background="@android:drawable/toast_frame"
+        android:elevation="@dimen/inbox_overlay_elevation">
 
         <LinearLayout
             android:id="@+id/inbox_card_header"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:minHeight="@dimen/inbox_overlay_min_height"
             android:orientation="horizontal"
             android:gravity="center_vertical"
             android:clickable="true"
@@ -23,18 +31,32 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:maxLines="2"
+                android:maxLines="4"
                 android:ellipsize="end"
-                android:textAppearance="?android:attr/textAppearanceSmall"
-                android:textStyle="bold" />
+                android:textAppearance="@style/InboxOverlayTextCollapsed" />
+
+            <TextView
+                android:id="@+id/inbox_card_close"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:paddingStart="8dp"
+                android:paddingEnd="4dp"
+                android:paddingTop="8dp"
+                android:paddingBottom="8dp"
+                android:clickable="true"
+                android:focusable="true"
+                android:contentDescription="@string/inbox_ai_dismiss"
+                android:text="✕"
+                android:textAppearance="@style/InboxOverlayTextSummary" />
 
             <TextView
                 android:id="@+id/inbox_card_chevron"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:paddingStart="8dp"
+                android:paddingStart="12dp"
+                android:paddingEnd="4dp"
                 android:text="▼"
-                android:textAppearance="?android:attr/textAppearanceSmall" />
+                android:textAppearance="@style/InboxOverlayTextSummary" />
         </LinearLayout>
 
         <LinearLayout
@@ -49,8 +71,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:textAppearance="?android:attr/textAppearanceMedium"
-                android:textStyle="bold" />
+                android:textAppearance="@style/InboxOverlayTextTitle" />
 
             <TextView
                 android:id="@+id/inbox_summary_text"
@@ -58,7 +79,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:textIsSelectable="true"
-                android:textAppearance="?android:attr/textAppearanceSmall" />
+                android:textAppearance="@style/InboxOverlayTextSummary" />
 
             <TextView
                 android:id="@+id/inbox_summary_body"
@@ -66,7 +87,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
                 android:textIsSelectable="true"
-                android:textAppearance="?android:attr/textAppearanceSmall" />
+                android:textAppearance="@style/InboxOverlayTextBody" />
 
             <LinearLayout
                 android:id="@+id/inbox_call_actions"

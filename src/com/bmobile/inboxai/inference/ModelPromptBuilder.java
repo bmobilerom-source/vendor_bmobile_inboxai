@@ -39,11 +39,7 @@ public final class ModelPromptBuilder {
     }
 
     private static String buildGemma(String system, String historyBlock, String question) {
-        String userBlock = system;
-        if (!historyBlock.isEmpty()) {
-            userBlock = system + "\n\n" + historyBlock;
-        }
-        return "<start_of_turn>user\n" + userBlock + "\n\n" + question + "<end_of_turn>\n"
+        return "<start_of_turn>user\n" + system + "\n\n" + question + "<end_of_turn>\n"
                 + "<start_of_turn>model\n";
     }
 

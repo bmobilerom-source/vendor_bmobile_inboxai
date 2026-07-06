@@ -53,6 +53,13 @@ public final class MessageNotificationListenerService extends NotificationListen
             return;
         }
 
+        if (NotificationNoiseFilter.isProgressOrDownloadNoise(n, title, text)) {
+            if (InboxSettings.diagnostics(this)) {
+                Log.d(TAG, "Skip download/progress noise from " + pkg + " title=" + title);
+            }
+            return;
+        }
+
         if (InboxSettings.diagnostics(this)) {
             Log.d(TAG, "Ingest " + sourceType + " from " + pkg + " title=" + title);
         }

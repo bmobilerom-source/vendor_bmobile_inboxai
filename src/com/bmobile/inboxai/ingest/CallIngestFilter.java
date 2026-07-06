@@ -5,10 +5,10 @@
  */
 package com.bmobile.inboxai.ingest;
 
-import android.app.Notification;
 import android.text.TextUtils;
 
 import java.util.Locale;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public final class CallIngestFilter {
@@ -16,6 +16,9 @@ public final class CallIngestFilter {
     private static final Pattern MISSED = Pattern.compile("missed", Pattern.CASE_INSENSITIVE);
     private static final Pattern VOICEMAIL = Pattern.compile("voicemail", Pattern.CASE_INSENSITIVE);
     private static final Pattern INCOMING = Pattern.compile("incoming", Pattern.CASE_INSENSITIVE);
+    private static final Pattern FROM_WHO = Pattern.compile("(?i)from\\s+([^\\[,.\\n]+)");
+    private static final Pattern GENERIC_CALL_TITLE =
+            Pattern.compile("(?i)^(missed call|incoming call|call|voicemail|phone)$");
 
     private CallIngestFilter() {}
 
@@ -27,9 +30,9 @@ public final class CallIngestFilter {
         return pkg.contains("dialer") || pkg.contains("incallui") || pkg.equals("com.android.phone");
     }
 
-    public static boolean isCallNotification(String packageName, Notification notification,
+    public static boolean isCallNotification(String packageName, android.app.Notification notification,
             String title, String text) {
-        if (notification != null && Notification.CATEGORY_CALL.equals(notification.category)) {
+        if (notification != null && android.app.Notification.CATEGORY_CALL.equals(notification.category)) {
             return true;
         }
         if (isDialerPackage(packageName)) {
@@ -54,14 +57,26 @@ public final class CallIngestFilter {
     }
 
     public static String heuristicSummary(String title, String text) {
-        String who = !TextUtils.isEmpty(title) ? title : "Unknown caller";
-        if (MISSED.matcher(safe(title) + " " + safe(text)).find()) {
+        String who = resolveCaller(title, text);
+        String combined = safe(title) + " " + safe(text);
+        if (MISSED.matcher(combined).find()) {
             return "Missed call from " + who;
         }
-        if (VOICEMAIL.matcher(safe(title) + " " + safe(text)).find()) {
+        if (VOICEMAIL.matcher(combined).find()) {
             return "Voicemail from " + who;
         }
         return "Call from " + who;
+    }
+
+    private static String resolveCaller(String title, String text) {
+        if (!TextUtils.isEmpty(title) && !GENERIC_CALL_TITLE.matcher(title.trim()).matches()) {
+            return title.trim();
+        }
+        Matcher from = FROM_WHO.matcher(safe(text));
+        if (from.find()) {
+            return from.group(1).trim();
+        }
+        return !TextUtils.isEmpty(title) ? title.trim() : "Unknown caller";
     }
 
     private static String safe(String value) {

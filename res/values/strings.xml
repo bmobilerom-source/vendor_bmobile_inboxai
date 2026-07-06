@@ -3,6 +3,7 @@
     <string name="inbox_ai_app_label">Inbox AI</string>
     <string name="inbox_ai_channel_name">Message summaries</string>
     <string name="inbox_ai_download_channel">Model downloads</string>
+    <string name="inbox_ai_download_channel_desc">Silent progress only — does not affect summary overlay</string>
     <string name="inbox_ai_download_notification">Downloading Inbox AI model</string>
     <string name="inbox_ai_copy_summary">Copy summary</string>
     <string name="inbox_ai_copy_message">Copy message</string>

@@ -53,11 +53,15 @@ public final class InboxStatusProvider extends ContentProvider {
         }
         MessageStore store = new MessageStore(getContext());
         int modelMode = InboxModelSettings.getModelMode(getContext());
+        int inferenceMode = ModelStorage.resolveInferenceMode(getContext(), modelMode);
         int installedMask = ModelStorage.syncInstalledModesMask(getContext());
-        boolean modelReady = ModelStorage.isInstalled(getContext(), modelMode);
+        boolean inferenceReady = inferenceMode != InboxModelSettings.MODE_NONE;
         long modelBytes = 0L;
         String modelLabel = "";
-        ModelCatalog.ModelEntry entry = ModelCatalog.getForMode(getContext(), modelMode);
+        ModelCatalog.ModelEntry entry = ModelCatalog.getForMode(getContext(), inferenceMode);
+        if (entry == null && inferenceMode != InboxModelSettings.MODE_NONE) {
+            entry = ModelCatalog.getForMode(getContext(), modelMode);
+        }
         if (entry != null) {
             modelLabel = entry.label;
             File file = ModelStorage.getModelFile(getContext(), entry);
@@ -70,7 +74,7 @@ public final class InboxStatusProvider extends ContentProvider {
                 InboxSettings.isEnabled(getContext()) ? 1 : 0,
                 canDrawOverlays() ? 1 : 0,
                 modelMode,
-                modelReady ? 1 : 0,
+                inferenceReady ? 1 : 0,
                 modelBytes,
                 modelLabel,
                 ModelDownloadProgress.getState(getContext()),
