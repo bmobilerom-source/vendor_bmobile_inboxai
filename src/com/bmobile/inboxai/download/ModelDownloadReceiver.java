@@ -9,6 +9,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 
+import com.bmobile.inboxai.InboxDigestScheduler;
 import com.bmobile.inboxai.InboxModelSettings;
 import com.bmobile.inboxai.InboxSettings;
 import com.bmobile.inboxai.inference.InboxLlamaRuntime;
@@ -29,6 +30,7 @@ public final class ModelDownloadReceiver extends BroadcastReceiver {
         }
         if (InboxSettings.ACTION_SETTINGS_CHANGED.equals(action)) {
             InboxLlamaRuntime.getInstance().unload();
+            InboxDigestScheduler.reschedule(context);
             return;
         }
         if (InboxSettings.ACTION_ERASE_ALL.equals(action)) {

@@ -16,7 +16,9 @@ import com.bmobile.inboxai.download.ModelStorage;
 import com.bmobile.inboxai.inference.InboxLlamaRuntime;
 import com.bmobile.inboxai.inference.LlmResponseCleaner;
 import com.bmobile.inboxai.ingest.CallIngestFilter;
+import com.bmobile.inboxai.ingest.InboxContactAllowlist;
 import com.bmobile.inboxai.ingest.PrivacyFilter;
+import com.bmobile.inboxai.overlay.InboxOverlayCoalescer;
 import com.bmobile.inboxai.overlay.InboxOverlayPolicy;
 import com.bmobile.inboxai.overlay.InboxSummaryFallback;
 import com.bmobile.inboxai.overlay.InboxSummaryOverlay;
@@ -46,16 +48,23 @@ public final class SummaryPipeline {
         public final String title;
         public final String body;
         public final String sourceKey;
+        public final String notificationKey;
         public final long timestamp;
 
         public IngestRequest(String sourceType, String packageName, String sender, String title,
                 String body, String sourceKey, long timestamp) {
+            this(sourceType, packageName, sender, title, body, sourceKey, null, timestamp);
+        }
+
+        public IngestRequest(String sourceType, String packageName, String sender, String title,
+                String body, String sourceKey, String notificationKey, long timestamp) {
             this.sourceType = sourceType;
             this.packageName = packageName;
             this.sender = sender;
             this.title = title;
             this.body = body;
             this.sourceKey = sourceKey;
+            this.notificationKey = notificationKey;
             this.timestamp = timestamp;
         }
     }
@@ -68,11 +77,22 @@ public final class SummaryPipeline {
         if (!InboxSettings.isEnabled(mContext)) {
             return;
         }
+        if (InboxContextGate.shouldSkipIngest(mContext)) {
+            return;
+        }
+        if (!InboxContactAllowlist.isAllowed(mContext, request.sourceType, request.packageName,
+                request.sender, request.title, request.body)) {
+            return;
+        }
         if (InboxSettings.SOURCE_CALL.equals(request.sourceType) && !InboxSettings.ingestCalls(mContext)) {
             return;
         }
         final String hash = hashContent(request);
         if (mStore.hasRecentDuplicate(request.sourceKey, hash, DEDUPE_WINDOW_MS)) {
+            return;
+        }
+        if (InboxSettings.SOURCE_CALL.equals(request.sourceType)) {
+            persist(request, hash, buildHeuristicSummary(request));
             return;
         }
         int mode = ModelStorage.resolveInferenceMode(mContext, InboxModelSettings.getModelMode(mContext));
@@ -105,6 +125,8 @@ public final class SummaryPipeline {
                 || LlmResponseCleaner.looksLikeLowQuality(text)
                 || LlmResponseCleaner.looksUnrelatedToMessage(
                         text, request.sender, request.title, request.body)
+                || LlmResponseCleaner.looksLikeRedundantCallSummary(
+                        text, request.sender, request.title, request.body)
                 || TextUtils.isEmpty(text)) {
             return buildHeuristicSummary(request);
         }
@@ -121,14 +143,38 @@ public final class SummaryPipeline {
         record.summary = summary;
         record.timestamp = request.timestamp > 0 ? request.timestamp : System.currentTimeMillis();
         record.sourceKey = request.sourceKey;
+        record.notificationKey = request.notificationKey;
         record.contentHash = hash;
+        record.threadKey = InboxThreadKey.forMessage(request.packageName, request.sender,
+                request.title);
+        record.callCount = InboxSettings.SOURCE_CALL.equals(request.sourceType)
+                ? CallIngestFilter.parseCallCount(request.title, request.body) : 0;
+        record.urgency = UrgencyScorer.score(mContext, request.sourceType, record.sender,
+                record.title, request.body, record.callCount);
         long id = mStore.insert(record);
         record.id = id;
         if (InboxSettings.diagnostics(mContext)) {
-            Log.i(TAG, "Stored message id=" + id + " summary=" + summary);
+            Log.i(TAG, "Stored message id=" + id + " urgency=" + record.urgency
+                    + " summary=" + summary);
         }
         mContext.sendBroadcast(new android.content.Intent(InboxSettings.ACTION_FEED_CHANGED)
                 .setPackage(InboxSettings.PACKAGE_NAME));
+        routeOutputs(record, id);
+        InboxAodPublisher.publish(mContext, record);
+        mStore.purgeOldUnsaved(InboxSettings.getRetentionDays(mContext));
+    }
+
+    private void routeOutputs(MessageRecord record, long id) {
+        if (record.snoozedUntil > System.currentTimeMillis()) {
+            return;
+        }
+        if (InboxSettings.overlayUrgentOnly(mContext)
+                && record.urgency < MessageRecord.URGENCY_ACTION) {
+            if (InboxSettings.isOutputNotif(mContext)) {
+                SummaryNotifier.post(mContext, record, id);
+            }
+            return;
+        }
         if (InboxSettings.isOutputNotif(mContext)) {
             boolean overlayActive = InboxSettings.isOutputOverlay(mContext)
                     && android.provider.Settings.canDrawOverlays(mContext);
@@ -141,19 +187,18 @@ public final class SummaryPipeline {
         if (InboxSettings.isOutputOverlay(mContext)) {
             boolean overlayBlocked =
                     InboxOverlayPolicy.isOverlaySuppressedByForeground(mContext);
+            MessageRecord display = InboxOverlayCoalescer.mergeIfSameThread(mContext, record);
             if (overlayBlocked) {
-                InboxSummaryFallback.showToastSummary(mContext, record);
+                InboxSummaryFallback.showToastSummary(mContext, display);
             } else {
-                InboxSummaryOverlay.show(mContext, record);
+                InboxSummaryOverlay.show(mContext, display);
             }
         }
-        mStore.purgeOldUnsaved(InboxSettings.getRetentionDays(mContext));
     }
 
     private static String buildHeuristicSummary(IngestRequest request) {
         if (InboxSettings.SOURCE_CALL.equals(request.sourceType)) {
-            String who = !TextUtils.isEmpty(request.sender) ? request.sender : request.title;
-            return CallIngestFilter.heuristicSummary(who, request.body);
+            return CallIngestFilter.heuristicSummary(request.title, request.body);
         }
         String who = !TextUtils.isEmpty(request.sender) ? request.sender
                 : !TextUtils.isEmpty(request.title) ? request.title : "Unknown";

@@ -18,6 +18,7 @@ import android.view.WindowManager;
 import com.bmobile.inboxai.InboxSettings;
 import com.bmobile.inboxai.R;
 import com.bmobile.inboxai.database.MessageRecord;
+import com.bmobile.inboxai.overlay.InboxOverlayCoalescer;
 import com.bmobile.inboxai.ui.InboxSummaryCardView;
 
 public final class InboxSummaryOverlay {
@@ -80,6 +81,7 @@ public final class InboxSummaryOverlay {
         }
         sCard = null;
         sWindowManager = null;
+        InboxOverlayCoalescer.clearActive();
     }
 
     private static boolean canDrawOverlays(Context context) {

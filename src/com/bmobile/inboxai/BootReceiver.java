@@ -15,10 +15,15 @@ public final class BootReceiver extends BroadcastReceiver {
 
     @Override
     public void onReceive(Context context, Intent intent) {
-        if (intent == null || !Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) {
+        if (intent == null) {
             return;
         }
-        SummaryWorkQueue.init(context);
-        new MessageStore(context).purgeOldUnsaved(InboxSettings.getRetentionDays(context));
+        String action = intent.getAction();
+        if (Intent.ACTION_BOOT_COMPLETED.equals(action)
+                || Intent.ACTION_TIME_CHANGED.equals(action)) {
+            SummaryWorkQueue.init(context);
+            new MessageStore(context).purgeOldUnsaved(InboxSettings.getRetentionDays(context));
+            InboxDigestScheduler.reschedule(context);
+        }
     }
 }

@@ -5,6 +5,7 @@
  */
 package com.bmobile.inboxai.ingest;
 
+import android.content.Context;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
 import android.text.TextUtils;
@@ -17,6 +18,27 @@ import com.bmobile.inboxai.SummaryWorkQueue;
 public final class MessageNotificationListenerService extends NotificationListenerService {
 
     private static final String TAG = "InboxNLS";
+    private static MessageNotificationListenerService sInstance;
+
+    @Override
+    public void onListenerConnected() {
+        sInstance = this;
+    }
+
+    @Override
+    public void onListenerDisconnected() {
+        sInstance = null;
+    }
+
+    public static void cancelNotificationKey(Context context, String notificationKey) {
+        if (TextUtils.isEmpty(notificationKey) || sInstance == null) {
+            return;
+        }
+        try {
+            sInstance.cancelNotification(notificationKey);
+        } catch (SecurityException ignored) {
+        }
+    }
 
     @Override
     public void onNotificationPosted(StatusBarNotification sbn) {
@@ -71,6 +93,7 @@ public final class MessageNotificationListenerService extends NotificationListen
                 title,
                 text,
                 pkg + ":" + sbn.getKey(),
+                sbn.getKey(),
                 sbn.getPostTime()));
     }
 

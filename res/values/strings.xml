@@ -19,6 +19,10 @@
     <string name="inbox_ai_call_back">Call back</string>
     <string name="inbox_ai_copy_number">Copy number</string>
     <string name="inbox_ai_dismiss">Dismiss</string>
+    <string name="inbox_ai_more_actions">More actions</string>
+    <string name="inbox_ai_snooze_1h">Snooze 1 hour</string>
+    <string name="inbox_ai_remind_1h">Remind in 1 hour</string>
+    <string name="inbox_ai_mark_done">Mark done</string>
     <string name="inbox_ai_export_done">Saved summaries copied</string>
     <string name="inbox_ai_export_empty">No saved summaries</string>
     <string name="inbox_ai_export_failed">Export failed</string>

@@ -6,6 +6,11 @@
 package com.bmobile.inboxai.database;
 
 public final class MessageRecord {
+    public static final int URGENCY_LOW = 0;
+    public static final int URGENCY_NORMAL = 1;
+    public static final int URGENCY_ACTION = 2;
+    public static final int URGENCY_URGENT = 3;
+
     public long id;
     public String sourceType;
     public String packageName;
@@ -18,4 +23,10 @@ public final class MessageRecord {
     public String contentHash;
     public boolean saved;
     public long savedAt;
+    public int urgency;
+    public String threadKey;
+    public String notificationKey;
+    public boolean handled;
+    public long snoozedUntil;
+    public int callCount;
 }

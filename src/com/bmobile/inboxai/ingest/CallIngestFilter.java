@@ -17,8 +17,10 @@ public final class CallIngestFilter {
     private static final Pattern VOICEMAIL = Pattern.compile("voicemail", Pattern.CASE_INSENSITIVE);
     private static final Pattern INCOMING = Pattern.compile("incoming", Pattern.CASE_INSENSITIVE);
     private static final Pattern FROM_WHO = Pattern.compile("(?i)from\\s+([^\\[,.\\n]+)");
+    private static final Pattern COUNT_MISSED =
+            Pattern.compile("(?i)(\\d+)\\s+missed\\s+calls?");
     private static final Pattern GENERIC_CALL_TITLE =
-            Pattern.compile("(?i)^(missed call|incoming call|call|voicemail|phone)$");
+            Pattern.compile("(?i)^(missed call|incoming call|call|voicemail|phone|\\d+\\s+missed.*)$");
 
     private CallIngestFilter() {}
 
@@ -56,10 +58,26 @@ public final class CallIngestFilter {
                 || combined.toLowerCase(Locale.US).contains("missed call");
     }
 
+    public static int parseCallCount(String title, String text) {
+        String combined = safe(title) + " " + safe(text);
+        Matcher count = COUNT_MISSED.matcher(combined);
+        if (count.find()) {
+            try {
+                return Integer.parseInt(count.group(1));
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        return MISSED.matcher(combined).find() ? 1 : 0;
+    }
+
     public static String heuristicSummary(String title, String text) {
         String who = resolveCaller(title, text);
         String combined = safe(title) + " " + safe(text);
+        int count = parseCallCount(title, text);
         if (MISSED.matcher(combined).find()) {
+            if (count > 1) {
+                return count + " missed calls from " + who;
+            }
             return "Missed call from " + who;
         }
         if (VOICEMAIL.matcher(combined).find()) {

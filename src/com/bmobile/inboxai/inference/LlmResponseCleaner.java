@@ -142,6 +142,30 @@ public final class LlmResponseCleaner {
         return summaryWords.length >= 3;
     }
 
+    public static boolean looksLikeRedundantCallSummary(String summary, String sender, String title,
+            String body) {
+        if (TextUtils.isEmpty(summary)) {
+            return false;
+        }
+        String combined = (safe(title) + " " + safe(body)).toLowerCase(Locale.US);
+        if (!combined.contains("missed") && !combined.contains("call")) {
+            return false;
+        }
+        String who = !TextUtils.isEmpty(sender) ? sender : title;
+        if (TextUtils.isEmpty(who)) {
+            return false;
+        }
+        String lower = summary.toLowerCase(Locale.US);
+        String whoLower = who.toLowerCase(Locale.US);
+        int count = 0;
+        int idx = 0;
+        while ((idx = lower.indexOf(whoLower, idx)) >= 0) {
+            count++;
+            idx += whoLower.length();
+        }
+        return count >= 2;
+    }
+
     private static boolean isStopWord(String word) {
         switch (word) {
             case "that":

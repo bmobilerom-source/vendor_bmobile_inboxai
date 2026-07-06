@@ -22,9 +22,19 @@
             android:layout_height="wrap_content"
             android:minHeight="@dimen/inbox_overlay_min_height"
             android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:clickable="true"
-            android:focusable="true">
+            android:gravity="center_vertical">
+
+            <TextView
+                android:id="@+id/inbox_card_source_chip"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:paddingStart="6dp"
+                android:paddingEnd="6dp"
+                android:paddingTop="2dp"
+                android:paddingBottom="2dp"
+                android:layout_marginEnd="8dp"
+                android:background="#33000000"
+                android:textAppearance="@style/InboxOverlayTextSummary" />
 
             <TextView
                 android:id="@+id/inbox_card_collapsed_title"
@@ -36,10 +46,24 @@
                 android:textAppearance="@style/InboxOverlayTextCollapsed" />
 
             <TextView
-                android:id="@+id/inbox_card_close"
+                android:id="@+id/inbox_card_overflow"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:paddingStart="8dp"
+                android:paddingEnd="4dp"
+                android:paddingTop="8dp"
+                android:paddingBottom="8dp"
+                android:clickable="true"
+                android:focusable="true"
+                android:contentDescription="@string/inbox_ai_more_actions"
+                android:text="⋮"
+                android:textAppearance="@style/InboxOverlayTextSummary" />
+
+            <TextView
+                android:id="@+id/inbox_card_close"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:paddingStart="4dp"
                 android:paddingEnd="4dp"
                 android:paddingTop="8dp"
                 android:paddingBottom="8dp"
@@ -53,8 +77,10 @@
                 android:id="@+id/inbox_card_chevron"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:paddingStart="12dp"
+                android:paddingStart="8dp"
                 android:paddingEnd="4dp"
+                android:clickable="true"
+                android:focusable="true"
                 android:text="▼"
                 android:textAppearance="@style/InboxOverlayTextSummary" />
         </LinearLayout>

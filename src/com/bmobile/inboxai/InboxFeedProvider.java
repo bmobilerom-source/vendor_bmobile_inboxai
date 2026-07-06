@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.TimeUnit;
 
 public final class InboxFeedProvider extends ContentProvider {
 
@@ -27,26 +28,13 @@ public final class InboxFeedProvider extends ContentProvider {
     public static final Uri FEED_URI = Uri.parse("content://" + AUTHORITY + "/messages");
 
     private static final String[] COLUMNS = {
-            "id",
-            "source_type",
-            "sender",
-            "title",
-            "summary",
-            "timestamp",
-            "saved",
-            "display_line",
+            "id", "source_type", "sender", "title", "summary", "timestamp", "saved",
+            "urgency", "thread_key", "call_count", "handled", "source_label", "display_line",
     };
 
     private static final String[] COLUMNS_WITH_RAW = {
-            "id",
-            "source_type",
-            "sender",
-            "title",
-            "raw_body",
-            "summary",
-            "timestamp",
-            "saved",
-            "display_line",
+            "id", "source_type", "sender", "title", "raw_body", "summary", "timestamp", "saved",
+            "urgency", "thread_key", "call_count", "handled", "source_label", "display_line",
     };
 
     @Override
@@ -61,6 +49,7 @@ public final class InboxFeedProvider extends ContentProvider {
             return null;
         }
         boolean savedOnly = "1".equals(uri.getQueryParameter("saved"));
+        boolean grouped = "1".equals(uri.getQueryParameter("group"));
         int limit = 20;
         String limitParam = uri.getQueryParameter("limit");
         if (!TextUtils.isEmpty(limitParam)) {
@@ -73,51 +62,76 @@ public final class InboxFeedProvider extends ContentProvider {
         boolean includeRaw = "1".equals(uri.getQueryParameter("include_raw"))
                 || InboxSettings.diagnostics(getContext());
         MessageStore store = new MessageStore(getContext());
-        List<MessageRecord> records;
+        MessageStore.FeedQuery query = new MessageStore.FeedQuery();
+        query.limit = limit;
+        query.savedOnly = savedOnly;
+        query.queryText = uri.getQueryParameter("q");
+        query.sourceType = uri.getQueryParameter("source");
+        query.senderLike = uri.getQueryParameter("sender");
+        String urgencyMin = uri.getQueryParameter("urgency_min");
+        if (!TextUtils.isEmpty(urgencyMin)) {
+            try {
+                query.urgencyMin = Integer.parseInt(urgencyMin);
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        String since = uri.getQueryParameter("since");
+        if (!TextUtils.isEmpty(since)) {
+            try {
+                query.sinceMs = Long.parseLong(since);
+            } catch (NumberFormatException ignored) {
+            }
+        } else if ("1".equals(uri.getQueryParameter("week"))) {
+            query.sinceMs = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(7);
+        }
+        List<MessageRecord> records = new ArrayList<>();
         if (!TextUtils.isEmpty(packageFilter)) {
-            records = new ArrayList<>();
             MessageRecord match = store.findLatestByPackage(packageFilter,
-                    java.util.concurrent.TimeUnit.HOURS.toMillis(6));
+                    TimeUnit.HOURS.toMillis(6));
             if (match != null) {
                 records.add(match);
             }
+        } else if (grouped) {
+            for (MessageStore.ThreadRollup rollup : store.queryGrouped(query)) {
+                records.add(rollup.latest);
+                rollup.latest.summary = rollup.combinedSummary;
+            }
         } else {
-            records = store.queryRecent(limit, savedOnly);
+            records = store.queryFeed(query);
         }
         String[] columns = includeRaw ? COLUMNS_WITH_RAW : COLUMNS;
         MatrixCursor cursor = new MatrixCursor(columns);
         DateFormat fmt = DateFormat.getTimeInstance(DateFormat.SHORT, Locale.getDefault());
         for (MessageRecord record : records) {
-            String line = fmt.format(new Date(record.timestamp)) + " · " + record.summary;
-            if (record.saved) {
-                line = "★ " + line;
-            }
-            if (includeRaw) {
-                cursor.addRow(new Object[] {
-                        record.id,
-                        record.sourceType,
-                        record.sender,
-                        record.title,
-                        record.rawBody,
-                        record.summary,
-                        record.timestamp,
-                        record.saved ? 1 : 0,
-                        line,
-                });
-            } else {
-                cursor.addRow(new Object[] {
-                        record.id,
-                        record.sourceType,
-                        record.sender,
-                        record.title,
-                        record.summary,
-                        record.timestamp,
-                        record.saved ? 1 : 0,
-                        line,
-                });
-            }
+            addRow(cursor, record, fmt, includeRaw);
         }
         return cursor;
+    }
+
+    private static void addRow(MatrixCursor cursor, MessageRecord record, DateFormat fmt,
+            boolean includeRaw) {
+        String chip = InboxSourceLabel.chipLabel(record);
+        String line = fmt.format(new Date(record.timestamp)) + " · " + chip + " · "
+                + record.summary;
+        if (record.saved) {
+            line = "★ " + line;
+        }
+        if (record.urgency >= MessageRecord.URGENCY_URGENT) {
+            line = "!! " + line;
+        }
+        if (includeRaw) {
+            cursor.addRow(new Object[] {
+                    record.id, record.sourceType, record.sender, record.title, record.rawBody,
+                    record.summary, record.timestamp, record.saved ? 1 : 0, record.urgency,
+                    record.threadKey, record.callCount, record.handled ? 1 : 0, chip, line,
+            });
+        } else {
+            cursor.addRow(new Object[] {
+                    record.id, record.sourceType, record.sender, record.title, record.summary,
+                    record.timestamp, record.saved ? 1 : 0, record.urgency, record.threadKey,
+                    record.callCount, record.handled ? 1 : 0, chip, line,
+            });
+        }
     }
 
     @Override

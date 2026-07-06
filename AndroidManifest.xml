@@ -11,7 +11,9 @@
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
     <application
         android:name=".InboxApplication"
@@ -81,10 +83,27 @@
             android:exported="false" />
 
         <receiver
+            android:name=".InboxDigestReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.bmobile.inboxai.action.DIGEST_ALARM" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".InboxRemindReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.bmobile.inboxai.action.REMIND" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
             android:name=".BootReceiver"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_CHANGED" />
             </intent-filter>
         </receiver>
 

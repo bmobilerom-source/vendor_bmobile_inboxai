@@ -23,6 +23,13 @@ final class SummaryNotifier {
     private SummaryNotifier() {}
 
     static void post(Context context, MessageRecord record, long id) {
+        postWithImportance(context, record, id, record != null
+                && record.urgency >= com.bmobile.inboxai.database.MessageRecord.URGENCY_URGENT
+                ? NotificationManager.IMPORTANCE_DEFAULT
+                : NotificationManager.IMPORTANCE_LOW);
+    }
+
+    static void postWithImportance(Context context, MessageRecord record, long id, int importance) {
         NotificationManager nm = context.getSystemService(NotificationManager.class);
         if (nm == null) {
             return;
@@ -31,7 +38,7 @@ final class SummaryNotifier {
             NotificationChannel channel = new NotificationChannel(
                     CHANNEL_ID,
                     context.getString(R.string.inbox_ai_channel_name),
-                    NotificationManager.IMPORTANCE_LOW);
+                    importance);
             channel.setShowBadge(false);
             nm.createNotificationChannel(channel);
         }
