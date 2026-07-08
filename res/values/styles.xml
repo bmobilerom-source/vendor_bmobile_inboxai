@@ -2,26 +2,55 @@
 <resources>
     <style name="InboxOverlayTextCollapsed" parent="@android:style/TextAppearance.Material">
         <item name="android:textSize">@dimen/inbox_overlay_collapsed_text_size</item>
-        <item name="android:lineSpacingMultiplier">1.15</item>
-        <item name="android:textStyle">bold</item>
-        <item name="android:textColor">?android:attr/textColorPrimary</item>
+        <item name="android:lineSpacingMultiplier">1.2</item>
+        <item name="android:textStyle">normal</item>
+        <item name="android:textColor">@color/inbox_overlay_summary</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
     </style>
 
     <style name="InboxOverlayTextTitle" parent="@android:style/TextAppearance.Material">
         <item name="android:textSize">@dimen/inbox_overlay_title_text_size</item>
         <item name="android:textStyle">bold</item>
-        <item name="android:textColor">?android:attr/textColorPrimary</item>
+        <item name="android:textColor">@color/inbox_overlay_title</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
     </style>
 
     <style name="InboxOverlayTextSummary" parent="@android:style/TextAppearance.Material">
         <item name="android:textSize">@dimen/inbox_overlay_summary_text_size</item>
-        <item name="android:lineSpacingMultiplier">1.2</item>
-        <item name="android:textColor">?android:attr/textColorPrimary</item>
+        <item name="android:lineSpacingMultiplier">1.25</item>
+        <item name="android:textColor">@color/inbox_overlay_summary</item>
     </style>
 
     <style name="InboxOverlayTextBody" parent="@android:style/TextAppearance.Material">
         <item name="android:textSize">@dimen/inbox_overlay_body_text_size</item>
-        <item name="android:lineSpacingMultiplier">1.2</item>
-        <item name="android:textColor">?android:attr/textColorSecondary</item>
+        <item name="android:lineSpacingMultiplier">1.3</item>
+        <item name="android:textColor">@color/inbox_overlay_body</item>
+    </style>
+
+    <style name="InboxOverlayTextChip" parent="@android:style/TextAppearance.Material">
+        <item name="android:textSize">@dimen/inbox_overlay_chip_text_size</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:letterSpacing">0.06</item>
+        <item name="android:textColor">@color/inbox_overlay_chip_text</item>
+    </style>
+
+    <style name="InboxOverlayTextAction" parent="@android:style/TextAppearance.Material">
+        <item name="android:textSize">@dimen/inbox_overlay_action_text_size</item>
+        <item name="android:textColor">@color/inbox_overlay_action_text</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+    </style>
+
+    <style name="InboxOverlayTextIcon" parent="@android:style/TextAppearance.Material">
+        <item name="android:textSize">18sp</item>
+        <item name="android:textColor">@color/inbox_overlay_icon</item>
+    </style>
+
+    <style name="InboxOverlayTextLabel" parent="@android:style/TextAppearance.Material">
+        <item name="android:textSize">12sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:letterSpacing">0.08</item>
+        <item name="android:textColor">@color/inbox_overlay_muted</item>
     </style>
 </resources>

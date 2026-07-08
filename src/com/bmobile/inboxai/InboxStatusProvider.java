@@ -24,6 +24,7 @@ public final class InboxStatusProvider extends ContentProvider {
 
     public static final String AUTHORITY = "com.bmobile.inboxai.status";
     public static final Uri STATUS_URI = Uri.parse("content://" + AUTHORITY + "/status");
+    public static final Uri AOD_URI = Uri.parse("content://" + AUTHORITY + "/aod");
 
     private static final String[] COLUMNS = {
             "enabled",
@@ -40,6 +41,11 @@ public final class InboxStatusProvider extends ContentProvider {
             "feed_count",
     };
 
+    private static final String[] AOD_COLUMNS = {
+            "aod_line",
+            "aod_updated",
+    };
+
     @Override
     public boolean onCreate() {
         return true;
@@ -50,6 +56,14 @@ public final class InboxStatusProvider extends ContentProvider {
             String[] selectionArgs, String sortOrder) {
         if (getContext() == null) {
             return null;
+        }
+        if (AOD_URI.equals(uri) || "/aod".equals(uri.getPath())) {
+            MatrixCursor aod = new MatrixCursor(AOD_COLUMNS);
+            aod.addRow(new Object[] {
+                    InboxAodStore.getLine(getContext()),
+                    InboxAodStore.getUpdated(getContext()),
+            });
+            return aod;
         }
         MessageStore store = new MessageStore(getContext());
         int modelMode = InboxModelSettings.getModelMode(getContext());

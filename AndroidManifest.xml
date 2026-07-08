@@ -118,5 +118,11 @@
             android:authorities="com.bmobile.inboxai.feed"
             android:exported="true"
             android:grantUriPermissions="false" />
+
+        <provider
+            android:name=".InboxDebugProvider"
+            android:authorities="com.bmobile.inboxai.debug"
+            android:exported="true"
+            android:grantUriPermissions="false" />
     </application>
 </manifest>

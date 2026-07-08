@@ -26,6 +26,8 @@ public final class InboxSummaryFallback {
         if (TextUtils.isEmpty(text)) {
             return;
         }
-        Toast.makeText(context.getApplicationContext(), text, Toast.LENGTH_LONG).show();
+        Context app = context.getApplicationContext();
+        app.getMainExecutor().execute(() ->
+                Toast.makeText(app, text, Toast.LENGTH_LONG).show());
     }
 }

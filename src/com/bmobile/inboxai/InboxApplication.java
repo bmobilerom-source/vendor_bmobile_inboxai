@@ -10,6 +10,8 @@ import android.content.Context;
 
 import com.bmobile.inboxai.download.ModelDownloadProgress;
 import com.bmobile.inboxai.download.ModelStorage;
+import com.bmobile.inboxai.inference.InboxMemoryGuard;
+import com.bmobile.inboxai.tuning.InboxDiagnostics;
 
 public final class InboxApplication extends Application {
 
@@ -23,6 +25,13 @@ public final class InboxApplication extends Application {
         ModelDownloadProgress.reconcileStale(this);
         ModelStorage.tryRecoverAllModes(this);
         InboxNotifications.ensureChannels(this);
+        InboxMemoryGuard.register(this);
+        if (InboxDiagnostics.debugSurfacesEnabled(this)) {
+            android.os.StrictMode.setThreadPolicy(new android.os.StrictMode.ThreadPolicy.Builder()
+                    .detectNetwork()
+                    .penaltyLog()
+                    .build());
+        }
     }
 
     public static InboxApplication get() {

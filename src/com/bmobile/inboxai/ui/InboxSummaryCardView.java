@@ -16,7 +16,6 @@ import android.util.AttributeSet;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.animation.AccelerateDecelerateInterpolator;
-import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.PopupMenu;
@@ -36,10 +35,12 @@ public final class InboxSummaryCardView extends FrameLayout {
         void onDismiss();
     }
 
-    private static final long ANIM_MS = 480L;
+    private static final long ANIM_MS = 320L;
 
+    private View mUrgentStripe;
     private View mExpandedSection;
     private TextView mCollapsedTitle;
+    private TextView mSenderHint;
     private TextView mSourceChip;
     private TextView mChevron;
     private TextView mClose;
@@ -64,9 +65,10 @@ public final class InboxSummaryCardView extends FrameLayout {
 
     private void init(Context context) {
         LayoutInflater.from(context).inflate(R.layout.inbox_summary_card, this, true);
-        View header = findViewById(R.id.inbox_card_header);
+        mUrgentStripe = findViewById(R.id.inbox_card_urgent_stripe);
         mExpandedSection = findViewById(R.id.inbox_card_expanded);
         mCollapsedTitle = findViewById(R.id.inbox_card_collapsed_title);
+        mSenderHint = findViewById(R.id.inbox_card_sender_hint);
         mSourceChip = findViewById(R.id.inbox_card_source_chip);
         mChevron = findViewById(R.id.inbox_card_chevron);
         mClose = findViewById(R.id.inbox_card_close);
@@ -75,30 +77,29 @@ public final class InboxSummaryCardView extends FrameLayout {
         mSummary = findViewById(R.id.inbox_summary_text);
         mBody = findViewById(R.id.inbox_summary_body);
         mCallActions = findViewById(R.id.inbox_call_actions);
-        Button copySummary = findViewById(R.id.inbox_copy_summary);
-        Button copyMessage = findViewById(R.id.inbox_copy_message);
-        Button openApp = findViewById(R.id.inbox_open_app);
-        Button save = findViewById(R.id.inbox_save_summary);
-        Button dismiss = findViewById(R.id.inbox_card_dismiss);
-        Button callBack = findViewById(R.id.inbox_call_back);
-        Button copyNumber = findViewById(R.id.inbox_copy_number);
 
         mCollapsedTitle.setOnClickListener(v -> InboxMessageActions.openSource(getContext(), mRecord));
         mChevron.setOnClickListener(v -> toggleExpanded(true));
         mClose.setOnClickListener(v -> dismissCard());
         mOverflow.setOnClickListener(this::showOverflowMenu);
-        copySummary.setOnClickListener(v -> InboxCopyHelper.copySummary(getContext(), mRecord));
-        copyMessage.setOnClickListener(v -> InboxCopyHelper.copyMessage(getContext(), mRecord));
-        openApp.setOnClickListener(v -> InboxMessageActions.openSource(getContext(), mRecord));
-        save.setOnClickListener(v -> toggleSaved());
-        dismiss.setOnClickListener(v -> dismissCard());
-        callBack.setOnClickListener(v -> {
+        bindAction(R.id.inbox_copy_summary, v -> InboxCopyHelper.copySummary(getContext(), mRecord));
+        bindAction(R.id.inbox_copy_message, v -> InboxCopyHelper.copyMessage(getContext(), mRecord));
+        bindAction(R.id.inbox_open_app, v -> InboxMessageActions.openSource(getContext(), mRecord));
+        bindAction(R.id.inbox_save_summary, v -> toggleSaved());
+        bindAction(R.id.inbox_card_dismiss, v -> dismissCard());
+        bindAction(R.id.inbox_call_back, v -> {
             Intent dial = InboxCallActions.dialIntent(mRecord);
             dial.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             getContext().startActivity(dial);
         });
-        copyNumber.setOnClickListener(v -> InboxCopyHelper.copyPhoneNumber(getContext(), mRecord));
-        header.setOnClickListener(null);
+        bindAction(R.id.inbox_copy_number, v -> InboxCopyHelper.copyPhoneNumber(getContext(), mRecord));
+    }
+
+    private void bindAction(int id, View.OnClickListener listener) {
+        View view = findViewById(id);
+        if (view != null) {
+            view.setOnClickListener(listener);
+        }
     }
 
     public void setCallback(Callback callback) {
@@ -114,7 +115,14 @@ public final class InboxSummaryCardView extends FrameLayout {
                 : !TextUtils.isEmpty(record.title) ? record.title : "Message";
         mCollapsedTitle.setText(header);
         mSourceChip.setText(InboxSourceLabel.chipLabel(record));
-        mTitle.setText(record.title);
+        String sender = !TextUtils.isEmpty(record.sender) ? record.sender : record.title;
+        if (!TextUtils.isEmpty(sender) && !sender.equals(header)) {
+            mSenderHint.setText(sender);
+            mSenderHint.setVisibility(VISIBLE);
+        } else {
+            mSenderHint.setVisibility(GONE);
+        }
+        mTitle.setText(sender);
         mSummary.setText(record.summary);
         String body = record.rawBody;
         if (InboxCallActions.isCallRecord(record) && record.timestamp > 0) {
@@ -123,6 +131,8 @@ public final class InboxSummaryCardView extends FrameLayout {
         }
         mBody.setText(body);
         mCallActions.setVisibility(InboxCallActions.isCallRecord(record) ? VISIBLE : GONE);
+        mUrgentStripe.setVisibility(record.urgency >= MessageRecord.URGENCY_ACTION
+                ? VISIBLE : GONE);
         updateSaveLabel();
     }
 
@@ -160,11 +170,11 @@ public final class InboxSummaryCardView extends FrameLayout {
         if (expanded) {
             mExpandedSection.setVisibility(VISIBLE);
             mExpandedSection.setAlpha(1f);
-            mChevron.setText("▲");
+            mChevron.setText("⌃");
         } else {
             mExpandedSection.setVisibility(GONE);
             mExpandedSection.setAlpha(0f);
-            mChevron.setText("▼");
+            mChevron.setText("⌄");
         }
     }
 
@@ -179,7 +189,7 @@ public final class InboxSummaryCardView extends FrameLayout {
     private void expand(boolean animate) {
         mIsExpanded = true;
         mExpandedSection.setVisibility(VISIBLE);
-        mChevron.setText("▲");
+        mChevron.setText("⌃");
         if (!animate) {
             mExpandedSection.setAlpha(1f);
             return;
@@ -193,7 +203,7 @@ public final class InboxSummaryCardView extends FrameLayout {
 
     private void collapse(boolean animate) {
         mIsExpanded = false;
-        mChevron.setText("▼");
+        mChevron.setText("⌄");
         if (!animate) {
             mExpandedSection.setVisibility(GONE);
             return;
@@ -232,7 +242,7 @@ public final class InboxSummaryCardView extends FrameLayout {
     }
 
     private void updateSaveLabel() {
-        Button save = findViewById(R.id.inbox_save_summary);
+        TextView save = findViewById(R.id.inbox_save_summary);
         if (save == null || mRecord == null) {
             return;
         }

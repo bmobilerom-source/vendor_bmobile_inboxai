@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="inbox_overlay_card_bg">#1C1C1E</color>
+    <color name="inbox_overlay_card_stroke">#33FFFFFF</color>
+    <color name="inbox_overlay_chip_bg">#1E3A5F</color>
+    <color name="inbox_overlay_chip_text">#93C5FD</color>
+    <color name="inbox_overlay_title">#F9FAFB</color>
+    <color name="inbox_overlay_summary">#E5E7EB</color>
+    <color name="inbox_overlay_body">#D1D5DB</color>
+    <color name="inbox_overlay_muted">#9CA3AF</color>
+    <color name="inbox_overlay_body_bg">#2C2C2E</color>
+    <color name="inbox_overlay_divider">#3A3A3C</color>
+    <color name="inbox_overlay_action_bg">#2C2C2E</color>
+    <color name="inbox_overlay_action_stroke">#48484A</color>
+    <color name="inbox_overlay_action_text">#F3F4F6</color>
+    <color name="inbox_overlay_icon">#9CA3AF</color>
+    <color name="inbox_overlay_urgent_accent">#F87171</color>
+</resources>

@@ -182,6 +182,15 @@ check_settings_integration() {
   fi
 }
 
+check_device_permissions() {
+  log "=== Device permissions (Inbox AI app) ==="
+  if bash "$SCRIPT_DIR/adb_inboxai_permissions_test.sh"; then
+    pass "all core permissions granted"
+  else
+    warn "missing permissions — use Settings → Access & permissions (always tappable)"
+  fi
+}
+
 check_settings_receiver_live() {
   log "=== Live Settings receiver registration ==="
   local dump
@@ -260,6 +269,7 @@ main() {
   check_inbox_package
   check_status_provider
   check_settings_integration
+  check_device_permissions
   check_settings_receiver_live
   if [[ "$RUN_OPEN" -eq 1 ]]; then
     check_open_pages

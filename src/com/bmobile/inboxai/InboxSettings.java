@@ -68,7 +68,7 @@ public final class InboxSettings {
     }
 
     public static boolean isOutputOverlay(android.content.Context context) {
-        return Settings.System.getInt(context.getContentResolver(), KEY_OUT_OVERLAY, 0) == 1;
+        return Settings.System.getInt(context.getContentResolver(), KEY_OUT_OVERLAY, 1) == 1;
     }
 
     public static boolean isOutputAod(android.content.Context context) {
@@ -98,7 +98,7 @@ public final class InboxSettings {
     }
 
     public static void setDigestLastRun(android.content.Context context, long when) {
-        Settings.System.putLong(context.getContentResolver(), KEY_DIGEST_LAST_RUN, when);
+        InboxSystemSettings.putLong(context, KEY_DIGEST_LAST_RUN, when);
     }
 
     public static boolean ingestCalls(android.content.Context context) {

@@ -6,8 +6,6 @@
 package com.bmobile.inboxai;
 
 import android.content.Context;
-import android.provider.Settings;
-import android.text.TextUtils;
 
 import com.bmobile.inboxai.database.MessageRecord;
 import com.bmobile.inboxai.database.MessageStore;
@@ -27,16 +25,14 @@ public final class InboxAodPublisher {
             return;
         }
         String line = InboxSourceLabel.chipLabel(record) + " · " + record.summary;
-        Settings.System.putString(context.getContentResolver(), InboxSettings.KEY_AOD_LINE, line);
-        Settings.System.putLong(context.getContentResolver(), InboxSettings.KEY_AOD_UPDATED,
-                System.currentTimeMillis());
+        InboxAodStore.setLine(context, line);
     }
 
     public static void refresh(Context context) {
         MessageRecord latest = new MessageStore(context).findLatestUrgentForAod(
                 TimeUnit.HOURS.toMillis(6));
         if (latest == null) {
-            Settings.System.putString(context.getContentResolver(), InboxSettings.KEY_AOD_LINE, "");
+            InboxAodStore.clear(context);
             return;
         }
         publish(context, latest);

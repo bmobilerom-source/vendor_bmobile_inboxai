@@ -15,6 +15,7 @@ import com.bmobile.inboxai.database.MessageStore;
 import com.bmobile.inboxai.download.ModelStorage;
 import com.bmobile.inboxai.inference.InboxLlamaRuntime;
 import com.bmobile.inboxai.inference.LlmResponseCleaner;
+import com.bmobile.inboxai.InboxModelSettings;
 import com.bmobile.inboxai.ingest.CallIngestFilter;
 import com.bmobile.inboxai.ingest.InboxContactAllowlist;
 import com.bmobile.inboxai.ingest.PrivacyFilter;
@@ -22,6 +23,7 @@ import com.bmobile.inboxai.overlay.InboxOverlayCoalescer;
 import com.bmobile.inboxai.overlay.InboxOverlayPolicy;
 import com.bmobile.inboxai.overlay.InboxSummaryFallback;
 import com.bmobile.inboxai.overlay.InboxSummaryOverlay;
+import com.bmobile.inboxai.tuning.InboxDiagnostics;
 
 /** Dedupe, filter, LLM/heuristic summary, persist. */
 public final class SummaryPipeline {
@@ -74,6 +76,7 @@ public final class SummaryPipeline {
     }
 
     private void process(IngestRequest request) {
+        final long pipelineStart = System.currentTimeMillis();
         if (!InboxSettings.isEnabled(mContext)) {
             return;
         }
@@ -92,7 +95,10 @@ public final class SummaryPipeline {
             return;
         }
         if (InboxSettings.SOURCE_CALL.equals(request.sourceType)) {
-            persist(request, hash, buildHeuristicSummary(request));
+            String summary = buildHeuristicSummary(request);
+            recordPipeline(summary, "HEURISTIC", InboxModelSettings.MODE_NONE,
+                    pipelineStart, request.sender);
+            persist(request, hash, summary);
             return;
         }
         int mode = ModelStorage.resolveInferenceMode(mContext, InboxModelSettings.getModelMode(mContext));
@@ -105,18 +111,33 @@ public final class SummaryPipeline {
                         public void onComplete(String summary) {
                             mWorker.post(() -> {
                                 String text = chooseSummary(request, summary);
+                                recordPipeline(text, "LLM", mode, pipelineStart, request.sender);
                                 persist(request, hash, text);
                             });
                         }
 
                         @Override
                         public void onError(String message) {
-                            mWorker.post(() -> persist(request, hash, buildHeuristicSummary(request)));
+                            mWorker.post(() -> {
+                                String text = buildHeuristicSummary(request);
+                                recordPipeline(text, "HEURISTIC", mode, pipelineStart, request.sender);
+                                persist(request, hash, text);
+                            });
                         }
                     });
             return;
         }
-        persist(request, hash, buildHeuristicSummary(request));
+        String summary = buildHeuristicSummary(request);
+        recordPipeline(summary, "HEURISTIC", InboxModelSettings.MODE_NONE,
+                pipelineStart, request.sender);
+        persist(request, hash, summary);
+    }
+
+    private static void recordPipeline(String summary, String source, int mode,
+            long pipelineStart, String sender) {
+        long ms = System.currentTimeMillis() - pipelineStart;
+        InboxDiagnostics.record(InboxApplication.get(),
+                new InboxDiagnostics.SummaryTrace(source, mode, 0, ms, "OK", sender, summary));
     }
 
     private static String chooseSummary(IngestRequest request, String llmSummary) {
@@ -159,9 +180,13 @@ public final class SummaryPipeline {
         }
         mContext.sendBroadcast(new android.content.Intent(InboxSettings.ACTION_FEED_CHANGED)
                 .setPackage(InboxSettings.PACKAGE_NAME));
-        routeOutputs(record, id);
-        InboxAodPublisher.publish(mContext, record);
-        mStore.purgeOldUnsaved(InboxSettings.getRetentionDays(mContext));
+        try {
+            routeOutputs(record, id);
+            InboxAodPublisher.publish(mContext, record);
+            mStore.purgeOldUnsaved(InboxSettings.getRetentionDays(mContext));
+        } catch (RuntimeException e) {
+            Log.e(TAG, "Failed to route message outputs id=" + id, e);
+        }
     }
 
     private void routeOutputs(MessageRecord record, long id) {

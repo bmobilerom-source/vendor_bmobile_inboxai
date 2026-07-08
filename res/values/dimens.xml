@@ -1,14 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Toast-inspired overlay sizing, scaled up for readable summaries -->
-    <dimen name="inbox_overlay_margin_horizontal">16dp</dimen>
-    <dimen name="inbox_overlay_margin_bottom">56dp</dimen>
-    <dimen name="inbox_overlay_padding_horizontal">18dp</dimen>
+    <dimen name="inbox_overlay_margin_horizontal">12dp</dimen>
+    <dimen name="inbox_overlay_margin_bottom">24dp</dimen>
+    <dimen name="inbox_overlay_padding_horizontal">16dp</dimen>
     <dimen name="inbox_overlay_padding_vertical">14dp</dimen>
-    <dimen name="inbox_overlay_min_height">56dp</dimen>
-    <dimen name="inbox_overlay_elevation">4dp</dimen>
-    <dimen name="inbox_overlay_collapsed_text_size">16sp</dimen>
-    <dimen name="inbox_overlay_title_text_size">17sp</dimen>
+    <dimen name="inbox_overlay_min_height">52dp</dimen>
+    <dimen name="inbox_overlay_elevation">12dp</dimen>
+    <dimen name="inbox_overlay_collapsed_text_size">15sp</dimen>
+    <dimen name="inbox_overlay_title_text_size">18sp</dimen>
     <dimen name="inbox_overlay_summary_text_size">15sp</dimen>
     <dimen name="inbox_overlay_body_text_size">14sp</dimen>
+    <dimen name="inbox_overlay_chip_text_size">11sp</dimen>
+    <dimen name="inbox_overlay_action_text_size">13sp</dimen>
+    <dimen name="inbox_overlay_icon_size">36dp</dimen>
 </resources>

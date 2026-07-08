@@ -10,12 +10,21 @@ import android.content.Context;
 
 import java.util.List;
 
-/** Detect when the system hides third-party overlay windows (e.g. over Settings). */
+/**
+ * Detect when the system hides third-party overlay windows (e.g. Settings in foreground).
+ * Only true foreground apps count — not persistent SystemUI FGS.
+ */
 public final class InboxOverlayPolicy {
+
+    private static final String PKG_SETTINGS = "com.android.settings";
 
     private InboxOverlayPolicy() {}
 
     public static boolean isOverlaySuppressedByForeground(Context context) {
+        return isPackageTrueForeground(context, PKG_SETTINGS);
+    }
+
+    private static boolean isPackageTrueForeground(Context context, String packageName) {
         ActivityManager am = context.getSystemService(ActivityManager.class);
         if (am == null) {
             return false;
@@ -25,30 +34,18 @@ public final class InboxOverlayPolicy {
             return false;
         }
         for (ActivityManager.RunningAppProcessInfo info : processes) {
-            if (info.importance != ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
-                    && info.importance
-                    != ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND_SERVICE) {
+            if (info.importance != ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND) {
                 continue;
             }
             if (info.pkgList == null) {
                 continue;
             }
             for (String pkg : info.pkgList) {
-                if (isOverlaySuppressor(pkg)) {
+                if (packageName.equals(pkg)) {
                     return true;
                 }
             }
         }
         return false;
-    }
-
-    private static boolean isOverlaySuppressor(String packageName) {
-        switch (packageName) {
-            case "com.android.settings":
-            case "com.android.systemui":
-                return true;
-            default:
-                return false;
-        }
     }
 }
