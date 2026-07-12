@@ -15,4 +15,15 @@
     <color name="inbox_overlay_action_text">#1F2937</color>
     <color name="inbox_overlay_icon">#6B7280</color>
     <color name="inbox_overlay_urgent_accent">#DC2626</color>
+
+    <!-- Safety Journal (light) -->
+    <color name="inbox_journal_bg">#FFFEF7FF</color>
+    <color name="inbox_journal_surface">#FFF3EDF7</color>
+    <color name="inbox_journal_surface_variant">#FFE8DEF8</color>
+    <color name="inbox_journal_on_surface">#FF1C1B1F</color>
+    <color name="inbox_journal_on_surface_variant">#FF49454F</color>
+    <color name="inbox_journal_primary">#FF6750A4</color>
+    <color name="inbox_journal_on_primary">#FFFFFFFF</color>
+    <color name="inbox_journal_accent_soft">#FFEFB8C8</color>
+    <color name="inbox_journal_axis">#3349454F</color>
 </resources>

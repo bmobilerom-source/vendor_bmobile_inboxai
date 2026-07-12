@@ -12,17 +12,22 @@ import android.database.sqlite.SQLiteOpenHelper;
 final class MessageDatabaseHelper extends SQLiteOpenHelper {
 
     private static final String DB_NAME = "inbox_ai.db";
-    private static final int DB_VERSION = 2;
+    private static final int DB_VERSION = 4;
 
     static final String TABLE = "message_records";
+    static final String TABLE_DAILY = "daily_rollups";
+    static final String TABLE_HITS = "offensive_hits";
+    static final String TABLE_WORDS = "word_list";
+    static final String TABLE_REPORTS = "review_reports";
 
     MessageDatabaseHelper(Context context) {
-        super(context, DB_NAME, null, DB_VERSION);
+        super(context.getApplicationContext(), DB_NAME, null, DB_VERSION);
     }
 
     @Override
     public void onCreate(SQLiteDatabase db) {
         createV2(db);
+        createJournalTables(db);
     }
 
     @Override
@@ -38,6 +43,12 @@ final class MessageDatabaseHelper extends SQLiteOpenHelper {
                     + TABLE + "(thread_key, timestamp DESC)");
             db.execSQL("CREATE INDEX IF NOT EXISTS idx_message_urgency ON "
                     + TABLE + "(urgency DESC, timestamp DESC)");
+        }
+        if (oldVersion < 3) {
+            createJournalTables(db);
+        }
+        if (oldVersion < 4) {
+            db.execSQL("ALTER TABLE " + TABLE + " ADD COLUMN direction TEXT DEFAULT 'IN'");
         }
     }
 
@@ -60,7 +71,8 @@ final class MessageDatabaseHelper extends SQLiteOpenHelper {
                 + "notification_key TEXT,"
                 + "handled INTEGER DEFAULT 0,"
                 + "snoozed_until INTEGER DEFAULT 0,"
-                + "call_count INTEGER DEFAULT 0"
+                + "call_count INTEGER DEFAULT 0,"
+                + "direction TEXT DEFAULT 'IN'"
                 + ")");
         db.execSQL("CREATE INDEX idx_message_ts ON " + TABLE + "(timestamp DESC)");
         db.execSQL("CREATE INDEX idx_message_dedupe ON " + TABLE
@@ -68,5 +80,47 @@ final class MessageDatabaseHelper extends SQLiteOpenHelper {
         db.execSQL("CREATE INDEX idx_message_thread ON " + TABLE + "(thread_key, timestamp DESC)");
         db.execSQL("CREATE INDEX idx_message_urgency ON "
                 + TABLE + "(urgency DESC, timestamp DESC)");
+    }
+
+    private static void createJournalTables(SQLiteDatabase db) {
+        db.execSQL("CREATE TABLE IF NOT EXISTS " + TABLE_DAILY + " ("
+                + "day_key TEXT NOT NULL,"
+                + "package_name TEXT NOT NULL DEFAULT '',"
+                + "in_count INTEGER DEFAULT 0,"
+                + "out_count INTEGER DEFAULT 0,"
+                + "urgent_count INTEGER DEFAULT 0,"
+                + "hit_count INTEGER DEFAULT 0,"
+                + "PRIMARY KEY(day_key, package_name)"
+                + ")");
+        db.execSQL("CREATE TABLE IF NOT EXISTS " + TABLE_HITS + " ("
+                + "id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                + "timestamp INTEGER,"
+                + "word TEXT,"
+                + "package_name TEXT,"
+                + "sender TEXT,"
+                + "direction TEXT,"
+                + "message_id INTEGER,"
+                + "snippet TEXT"
+                + ")");
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_hits_ts ON " + TABLE_HITS
+                + "(timestamp DESC)");
+        db.execSQL("CREATE TABLE IF NOT EXISTS " + TABLE_WORDS + " ("
+                + "word TEXT PRIMARY KEY,"
+                + "enabled INTEGER DEFAULT 1,"
+                + "match_mode INTEGER DEFAULT 0"
+                + ")");
+        db.execSQL("CREATE TABLE IF NOT EXISTS " + TABLE_REPORTS + " ("
+                + "id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                + "kind TEXT,"
+                + "period_start INTEGER,"
+                + "period_end INTEGER,"
+                + "title TEXT,"
+                + "body TEXT,"
+                + "source TEXT,"
+                + "created_at INTEGER,"
+                + "pinned INTEGER DEFAULT 0"
+                + ")");
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_reports_created ON " + TABLE_REPORTS
+                + "(created_at DESC)");
     }
 }

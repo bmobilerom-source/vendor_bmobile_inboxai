@@ -29,13 +29,18 @@ public final class InboxModelSettings {
     public static final int MODE_SUPER = 11;
     public static final int MODE_HIGHEST_CATALOG = MODE_SUPER;
 
-    public static final int DEFAULT_MODEL_MODE = MODE_TINY;
+    public static final int DEFAULT_MODEL_MODE = MODE_NONE;
 
     private InboxModelSettings() {}
 
     public static int getModelMode(android.content.Context context) {
-        return Settings.System.getInt(context.getContentResolver(), KEY_MODEL_MODE,
+        int mode = Settings.System.getInt(context.getContentResolver(), KEY_MODEL_MODE,
                 DEFAULT_MODEL_MODE);
+        // Crosshatch / 4 GB: never leave Swift+ selected after OTA / old prefs.
+        if (!InboxDeviceProfile.isModeSupported(context, mode)) {
+            return DEFAULT_MODEL_MODE;
+        }
+        return mode;
     }
 
     public static int modeToBit(int mode) {

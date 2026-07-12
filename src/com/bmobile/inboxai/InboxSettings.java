@@ -22,6 +22,7 @@ public final class InboxSettings {
     public static final String ACTION_SHOW_OVERLAY = "com.bmobile.inboxai.action.SHOW_OVERLAY";
     public static final String ACTION_DIGEST_ALARM = "com.bmobile.inboxai.action.DIGEST_ALARM";
     public static final String ACTION_REMIND = "com.bmobile.inboxai.action.REMIND";
+    public static final String ACTION_CATCHUP_ALARM = "com.bmobile.inboxai.action.CATCHUP_ALARM";
 
     public static final String KEY_ENABLED = "bmobile_inboxai_enabled";
     public static final String KEY_OUT_NOTIF = "bmobile_inboxai_out_notif";
@@ -44,6 +45,7 @@ public final class InboxSettings {
     public static final String KEY_DIGEST_LAST_RUN = "bmobile_inboxai_digest_last_run";
     public static final String KEY_AOD_LINE = "bmobile_inboxai_aod_line";
     public static final String KEY_AOD_UPDATED = "bmobile_inboxai_aod_updated";
+    public static final String KEY_FEED_VIEW = "bmobile_inboxai_feed_view";
 
     public static final String SOURCE_SMS = "sms";
     public static final String SOURCE_NOTIFICATION = "notification";
@@ -52,6 +54,7 @@ public final class InboxSettings {
     public static final int DEFAULT_RETENTION_DAYS = 30;
     public static final int DEFAULT_DIGEST_MORNING = 8;
     public static final int DEFAULT_DIGEST_EVENING = 18;
+    public static final String DEFAULT_FEED_VIEW = "grouped";
 
     private InboxSettings() {}
 
@@ -68,7 +71,7 @@ public final class InboxSettings {
     }
 
     public static boolean isOutputOverlay(android.content.Context context) {
-        return Settings.System.getInt(context.getContentResolver(), KEY_OUT_OVERLAY, 1) == 1;
+        return Settings.System.getInt(context.getContentResolver(), KEY_OUT_OVERLAY, 0) == 1;
     }
 
     public static boolean isOutputAod(android.content.Context context) {
@@ -80,7 +83,7 @@ public final class InboxSettings {
     }
 
     public static boolean digestEnabled(android.content.Context context) {
-        return Settings.System.getInt(context.getContentResolver(), KEY_DIGEST_ENABLED, 0) == 1;
+        return Settings.System.getInt(context.getContentResolver(), KEY_DIGEST_ENABLED, 1) == 1;
     }
 
     public static int digestMorningHour(android.content.Context context) {

@@ -11,6 +11,9 @@ public final class MessageRecord {
     public static final int URGENCY_ACTION = 2;
     public static final int URGENCY_URGENT = 3;
 
+    public static final String DIRECTION_IN = "IN";
+    public static final String DIRECTION_OUT = "OUT";
+
     public long id;
     public String sourceType;
     public String packageName;
@@ -29,4 +32,6 @@ public final class MessageRecord {
     public boolean handled;
     public long snoozedUntil;
     public int callCount;
+    /** {@link #DIRECTION_IN} or {@link #DIRECTION_OUT}. */
+    public String direction = DIRECTION_IN;
 }

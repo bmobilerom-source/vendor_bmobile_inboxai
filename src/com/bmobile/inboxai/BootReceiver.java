@@ -9,7 +9,10 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 
+import com.bmobile.inboxai.database.JournalStore;
 import com.bmobile.inboxai.database.MessageStore;
+import com.bmobile.inboxai.journal.JournalReportScheduler;
+import com.bmobile.inboxai.journal.JournalSettings;
 
 public final class BootReceiver extends BroadcastReceiver {
 
@@ -22,8 +25,17 @@ public final class BootReceiver extends BroadcastReceiver {
         if (Intent.ACTION_BOOT_COMPLETED.equals(action)
                 || Intent.ACTION_TIME_CHANGED.equals(action)) {
             SummaryWorkQueue.init(context);
-            new MessageStore(context).purgeOldUnsaved(InboxSettings.getRetentionDays(context));
+            int retention = InboxSettings.getRetentionDays(context);
+            if (JournalSettings.isEnabled(context)) {
+                retention = Math.max(retention, JournalSettings.minRetentionDays(context));
+                new JournalStore(context).ensureDefaultWords();
+                new JournalStore(context).purgeOld(retention);
+            }
+            new MessageStore(context).purgeOldUnsaved(retention);
             InboxDigestScheduler.reschedule(context);
+            InboxCatchupReceiver.InboxCatchupScheduler.reschedule(context);
+            JournalReportScheduler.reschedule(context);
+            com.bmobile.inboxai.ingest.SentSmsObserver.start(context);
         }
     }
 }

@@ -8,14 +8,18 @@ package com.bmobile.inboxai.ingest;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.text.TextUtils;
+import android.util.Log;
 
 import com.bmobile.inboxai.InboxSettings;
 import com.bmobile.inboxai.SummaryPipeline;
 import com.bmobile.inboxai.SummaryWorkQueue;
-import com.bmobile.inboxai.database.MessageStore;
+import com.bmobile.inboxai.database.MessageRecord;
 
 public final class DebugIngestReceiver extends BroadcastReceiver {
+
+    private static final String TAG = "InboxDebugIngest";
 
     @Override
     public void onReceive(Context context, Intent intent) {
@@ -30,14 +34,35 @@ public final class DebugIngestReceiver extends BroadcastReceiver {
         if (TextUtils.isEmpty(source)) {
             source = InboxSettings.SOURCE_NOTIFICATION;
         }
+        String direction = intent.getStringExtra("direction");
+        if (TextUtils.isEmpty(direction)) {
+            direction = MessageRecord.DIRECTION_IN;
+        } else {
+            direction = direction.trim().toUpperCase(java.util.Locale.US);
+            if (!MessageRecord.DIRECTION_OUT.equals(direction)) {
+                direction = MessageRecord.DIRECTION_IN;
+            }
+        }
+        String pkg = intent.getStringExtra("package");
+        if (TextUtils.isEmpty(pkg)) {
+            pkg = MessageRecord.DIRECTION_OUT.equals(direction) ? "sms" : "com.debug.inboxai";
+        }
         SummaryWorkQueue.init(context);
         SummaryWorkQueue.submit(new SummaryPipeline.IngestRequest(
                 source,
-                intent.getStringExtra("package"),
+                pkg,
                 intent.getStringExtra("sender"),
                 intent.getStringExtra("title"),
                 intent.getStringExtra("body"),
-                "debug:" + System.currentTimeMillis(),
-                System.currentTimeMillis()));
+                "debug:" + direction.toLowerCase(java.util.Locale.US) + ":"
+                        + System.currentTimeMillis(),
+                null,
+                System.currentTimeMillis(),
+                direction));
+        if (MessageRecord.DIRECTION_OUT.equals(direction)
+                && context.checkSelfPermission(android.Manifest.permission.READ_SMS)
+                != PackageManager.PERMISSION_GRANTED) {
+            Log.i(TAG, "OUT ingest via debug (READ_SMS not granted — SentSmsObserver inactive)");
+        }
     }
 }

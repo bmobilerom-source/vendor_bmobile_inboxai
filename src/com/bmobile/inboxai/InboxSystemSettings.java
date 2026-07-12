@@ -13,6 +13,10 @@ public final class InboxSystemSettings {
 
     private InboxSystemSettings() {}
 
+    /**
+     * Best-effort Settings.System writes. Prefer {@link Settings.System#canWrite} when available;
+     * still attempt put and swallow SecurityException for legacy paths.
+     */
     public static void putString(Context context, String key, String value) {
         try {
             Settings.System.putString(context.getContentResolver(), key, value);
@@ -23,6 +27,13 @@ public final class InboxSystemSettings {
     public static void putLong(Context context, String key, long value) {
         try {
             Settings.System.putLong(context.getContentResolver(), key, value);
+        } catch (SecurityException ignored) {
+        }
+    }
+
+    public static void putInt(Context context, String key, int value) {
+        try {
+            Settings.System.putInt(context.getContentResolver(), key, value);
         } catch (SecurityException ignored) {
         }
     }

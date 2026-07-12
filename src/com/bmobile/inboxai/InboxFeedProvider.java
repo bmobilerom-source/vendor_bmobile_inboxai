@@ -7,6 +7,7 @@ package com.bmobile.inboxai;
 
 import android.content.ContentProvider;
 import android.content.ContentValues;
+import android.content.Context;
 import android.database.Cursor;
 import android.database.MatrixCursor;
 import android.net.Uri;
@@ -152,5 +153,55 @@ public final class InboxFeedProvider extends ContentProvider {
     @Override
     public int update(Uri uri, ContentValues values, String selection, String[] selectionArgs) {
         return 0;
+    }
+
+    @Override
+    public android.os.Bundle call(String method, String arg, android.os.Bundle extras) {
+        if (!"message_action".equals(method) || getContext() == null || extras == null) {
+            return null;
+        }
+        long id = extras.getLong("id", -1L);
+        String action = extras.getString("action");
+        if (id < 0 || TextUtils.isEmpty(action)) {
+            return null;
+        }
+        MessageRecord record = new MessageStore(getContext()).getById(id);
+        if (record == null) {
+            return null;
+        }
+        Context context = getContext();
+        switch (action) {
+            case "open":
+                InboxMessageActions.openSource(context, record);
+                break;
+            case "remind":
+                InboxMessageActions.remindInOneHour(context, record);
+                break;
+            case "done":
+                InboxMessageActions.markHandled(context, record);
+                break;
+            case "save":
+                InboxMessageActions.toggleSaved(context, record);
+                break;
+            case "show":
+                InboxMessageActions.showOverlayAgain(context, record);
+                break;
+            case "snooze_15m":
+                InboxMessageActions.snooze(context, record,
+                        java.util.concurrent.TimeUnit.MINUTES.toMillis(15));
+                break;
+            case "snooze_1h":
+                InboxMessageActions.snooze(context, record,
+                        java.util.concurrent.TimeUnit.HOURS.toMillis(1));
+                break;
+            case "snooze_tonight":
+                InboxMessageActions.snoozeTonight(context, record);
+                break;
+            default:
+                return null;
+        }
+        android.os.Bundle result = new android.os.Bundle();
+        result.putBoolean("ok", true);
+        return result;
     }
 }

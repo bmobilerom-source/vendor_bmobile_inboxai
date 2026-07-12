@@ -12,11 +12,15 @@ import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.database.MatrixCursor;
 import android.net.Uri;
+import android.os.Binder;
+import android.os.Bundle;
 
 import com.bmobile.inboxai.database.MessageStore;
 import com.bmobile.inboxai.download.ModelCatalog;
 import com.bmobile.inboxai.download.ModelDownloadProgress;
 import com.bmobile.inboxai.download.ModelStorage;
+import com.bmobile.inboxai.inference.InboxLlamaRuntime;
+import com.bmobile.inboxai.shared.BMobileAiLlmCoordinator;
 
 import java.io.File;
 
@@ -39,6 +43,9 @@ public final class InboxStatusProvider extends ContentProvider {
             "installed_modes_mask",
             "count_today",
             "feed_count",
+            // Appended columns — keep ordinal order for InboxAiBridge readers.
+            "model_loaded",
+            "model_loadable",
     };
 
     private static final String[] AOD_COLUMNS = {
@@ -49,6 +56,40 @@ public final class InboxStatusProvider extends ContentProvider {
     @Override
     public boolean onCreate() {
         return true;
+    }
+
+    @Override
+    public Bundle call(String method, String arg, Bundle extras) {
+        if (!BMobileAiLlmCoordinator.METHOD_UNLOAD.equals(method)) {
+            return null;
+        }
+        if (!isAllowedTutorCaller()) {
+            return null;
+        }
+        InboxLlamaRuntime.getInstance().unloadSync();
+        Bundle out = new Bundle();
+        out.putBoolean("unloaded", true);
+        return out;
+    }
+
+    private boolean isAllowedTutorCaller() {
+        String calling = getCallingPackage();
+        if (BMobileAiLlmCoordinator.PACKAGE_TUTOR.equals(calling)) {
+            return true;
+        }
+        if (getContext() == null) {
+            return false;
+        }
+        String[] pkgs = getContext().getPackageManager().getPackagesForUid(Binder.getCallingUid());
+        if (pkgs == null) {
+            return false;
+        }
+        for (String pkg : pkgs) {
+            if (BMobileAiLlmCoordinator.PACKAGE_TUTOR.equals(pkg)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Override
@@ -69,13 +110,16 @@ public final class InboxStatusProvider extends ContentProvider {
         int modelMode = InboxModelSettings.getModelMode(getContext());
         int inferenceMode = ModelStorage.resolveInferenceMode(getContext(), modelMode);
         int installedMask = ModelStorage.syncInstalledModesMask(getContext());
+        // model_ready = the *selected* tier is installed/loadable (not a fallback).
+        boolean selectedReady = ModelStorage.isInstalled(getContext(), modelMode);
         boolean inferenceReady = inferenceMode != InboxModelSettings.MODE_NONE;
+        boolean modelLoadable = ModelStorage.isLoadable(getContext(), modelMode)
+                || inferenceReady;
+        boolean modelLoaded = InboxLlamaRuntime.getInstance().isModelLoaded();
         long modelBytes = 0L;
         String modelLabel = "";
-        ModelCatalog.ModelEntry entry = ModelCatalog.getForMode(getContext(), inferenceMode);
-        if (entry == null && inferenceMode != InboxModelSettings.MODE_NONE) {
-            entry = ModelCatalog.getForMode(getContext(), modelMode);
-        }
+        // Bytes/label for the selected catalog mode (download UI), not the fallback.
+        ModelCatalog.ModelEntry entry = ModelCatalog.getForMode(getContext(), modelMode);
         if (entry != null) {
             modelLabel = entry.label;
             File file = ModelStorage.getModelFile(getContext(), entry);
@@ -88,7 +132,7 @@ public final class InboxStatusProvider extends ContentProvider {
                 InboxSettings.isEnabled(getContext()) ? 1 : 0,
                 canDrawOverlays() ? 1 : 0,
                 modelMode,
-                inferenceReady ? 1 : 0,
+                selectedReady ? 1 : 0,
                 modelBytes,
                 modelLabel,
                 ModelDownloadProgress.getState(getContext()),
@@ -97,6 +141,8 @@ public final class InboxStatusProvider extends ContentProvider {
                 installedMask,
                 store.countToday(),
                 store.queryRecent(50, false).size(),
+                modelLoaded ? 1 : 0,
+                modelLoadable ? 1 : 0,
         });
         return cursor;
     }

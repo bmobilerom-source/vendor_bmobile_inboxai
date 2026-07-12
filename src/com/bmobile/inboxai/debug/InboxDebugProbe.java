@@ -6,13 +6,14 @@
 package com.bmobile.inboxai.debug;
 
 import android.content.Context;
-import android.net.Uri;
 import android.text.TextUtils;
 
 import com.bmobile.inboxai.InboxModelSettings;
 import com.bmobile.inboxai.InboxSettings;
 import com.bmobile.inboxai.SummaryPipeline;
 import com.bmobile.inboxai.SummaryWorkQueue;
+import com.bmobile.inboxai.database.MessageRecord;
+import com.bmobile.inboxai.database.MessageStore;
 import com.bmobile.inboxai.download.ModelStorage;
 import com.bmobile.inboxai.inference.InboxLlamaRuntime;
 import com.bmobile.inboxai.ingest.CallIngestFilter;
@@ -120,8 +121,9 @@ public final class InboxDebugProbe {
         long ms = System.currentTimeMillis() - start;
         if (errRef[0] != null) {
             String fallback = buildHeuristic(sender, title, body, InboxSettings.SOURCE_NOTIFICATION);
+            // expect_pass must be false for load / memory errors so harnesses cannot false-pass.
             return new ProbeResult("ERROR", "LLM", fallback + " [" + errRef[0] + "]", ms,
-                    inferenceMode, 0, 0L, scoreKeywords(fallback, expectKeywords));
+                    inferenceMode, 0, 0L, false);
         }
         if (TextUtils.isEmpty(summaryRef[0])) {
             return new ProbeResult("TIMEOUT", "LLM", "", ms, inferenceMode, 0, 0L, false);
@@ -133,35 +135,31 @@ public final class InboxDebugProbe {
 
     public static ProbeResult probeIngest(Context context, String sender, String title,
             String body, String sourceType, long timeoutMs) {
+        return probeIngest(context, sender, title, body, sourceType, null, timeoutMs);
+    }
+
+    public static ProbeResult probeIngest(Context context, String sender, String title,
+            String body, String sourceType, String direction, long timeoutMs) {
         long start = System.currentTimeMillis();
         SummaryWorkQueue.init(context);
         String source = TextUtils.isEmpty(sourceType) ? InboxSettings.SOURCE_NOTIFICATION : sourceType;
-        String key = "probe:" + System.currentTimeMillis();
+        String dir = TextUtils.isEmpty(direction) ? MessageRecord.DIRECTION_IN
+                : direction.trim().toUpperCase(Locale.US);
+        if (!MessageRecord.DIRECTION_OUT.equals(dir)) {
+            dir = MessageRecord.DIRECTION_IN;
+        }
+        String key = "probe:" + dir.toLowerCase(Locale.US) + ":" + System.currentTimeMillis();
+        String pkg = MessageRecord.DIRECTION_OUT.equals(dir) ? "sms" : "com.debug.inboxai";
         SummaryWorkQueue.submit(new SummaryPipeline.IngestRequest(
-                source, "com.debug.inboxai", sender, title, body, key, start));
-        Uri uri = Uri.parse("content://com.bmobile.inboxai.feed/messages?limit=5");
+                source, pkg, sender, title, body, key, null, start, dir));
+        MessageStore store = new MessageStore(context);
         long deadline = System.currentTimeMillis() + timeoutMs;
         while (System.currentTimeMillis() < deadline) {
-            try (android.database.Cursor c = context.getContentResolver().query(uri, null, null, null,
-                    null)) {
-                if (c != null) {
-                    while (c.moveToNext()) {
-                        int summaryIdx = c.getColumnIndex("summary");
-                        int idIdx = c.getColumnIndex("id");
-                        if (summaryIdx < 0 || idIdx < 0) {
-                            continue;
-                        }
-                        String summary = c.getString(summaryIdx);
-                        if (!TextUtils.isEmpty(summary) && summary.contains(
-                                safe(title).length() > 8 ? safe(title).substring(0, 8) : safe(title))) {
-                            long ms = System.currentTimeMillis() - start;
-                            return new ProbeResult("PASS", "INGEST", summary, ms,
-                                    InboxModelSettings.getModelMode(context), 0,
-                                    c.getLong(idIdx), true);
-                        }
-                    }
-                }
-            } catch (Exception ignored) {
+            MessageRecord record = store.findBySourceKey(key, timeoutMs + 5_000L);
+            if (record != null && !TextUtils.isEmpty(record.summary)) {
+                long ms = System.currentTimeMillis() - start;
+                return new ProbeResult("PASS", "INGEST", record.summary, ms,
+                        InboxModelSettings.getModelMode(context), record.urgency, record.id, true);
             }
             try {
                 Thread.sleep(250);
@@ -211,9 +209,5 @@ public final class InboxDebugProbe {
             text = text.substring(0, 77) + "...";
         }
         return who + ": " + text;
-    }
-
-    private static String safe(String value) {
-        return value == null ? "" : value.trim();
     }
 }

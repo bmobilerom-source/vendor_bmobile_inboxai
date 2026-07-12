@@ -15,10 +15,13 @@ import android.net.Uri;
 import android.os.Debug;
 import android.text.TextUtils;
 
+import com.bmobile.inboxai.database.JournalStore;
+import com.bmobile.inboxai.database.OffensiveHit;
 import com.bmobile.inboxai.debug.InboxDebugProbe;
 import com.bmobile.inboxai.inference.InboxLlamaRuntime;
 import com.bmobile.inboxai.tuning.InboxDiagnostics;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
@@ -82,10 +85,14 @@ public final class InboxDebugProvider extends ContentProvider {
             String title = uri.getQueryParameter("title");
             String body = uri.getQueryParameter("body");
             String source = uri.getQueryParameter("source");
+            String direction = uri.getQueryParameter("direction");
             long timeout = parseLong(uri.getQueryParameter("timeout_ms"), 15_000L);
             InboxDebugProbe.ProbeResult r = InboxDebugProbe.probeIngest(
-                    ctx, sender, title, body, source, timeout);
+                    ctx, sender, title, body, source, direction, timeout);
             return rowFromProbe(r);
+        }
+        if ("/journal_hits".equals(path)) {
+            return journalHitsRow(ctx, uri);
         }
         if ("/digest".equals(path)) {
             android.content.Intent intent = new android.content.Intent(ctx, InboxDigestReceiver.class);
@@ -96,7 +103,51 @@ public final class InboxDebugProvider extends ContentProvider {
             c.addRow(new Object[] {"TRIGGERED"});
             return c;
         }
+        if ("/catchup".equals(path)) {
+            InboxCatchupReceiver.runCatchup(ctx);
+            MatrixCursor c = new MatrixCursor(new String[] {"status"});
+            c.addRow(new Object[] {"TRIGGERED"});
+            return c;
+        }
+        if ("/aod_refresh".equals(path)) {
+            InboxAodPublisher.refresh(ctx);
+            MatrixCursor c = new MatrixCursor(new String[] {"status", "line"});
+            c.addRow(new Object[] {"OK", InboxAodStore.getLine(ctx)});
+            return c;
+        }
         return null;
+    }
+
+    private static Cursor journalHitsRow(Context ctx, Uri uri) {
+        int limit = parseInt(uri.getQueryParameter("limit"), 50);
+        long sinceDays = parseLong(uri.getQueryParameter("days"), 7L);
+        long since = System.currentTimeMillis()
+                - java.util.concurrent.TimeUnit.DAYS.toMillis(Math.max(1L, sinceDays));
+        JournalStore store = new JournalStore(ctx);
+        java.util.List<OffensiveHit> hits = store.queryHits(since, Math.min(200, Math.max(1, limit)));
+        JSONArray arr = new JSONArray();
+        try {
+            for (OffensiveHit hit : hits) {
+                JSONObject o = new JSONObject();
+                o.put("word", hit.word);
+                o.put("direction", hit.direction);
+                o.put("sender", hit.sender);
+                o.put("package", hit.packageName);
+                o.put("message_id", hit.messageId);
+                o.put("timestamp", hit.timestamp);
+                o.put("snippet", hit.snippet);
+                arr.put(o);
+            }
+        } catch (Exception ignored) {
+        }
+        JSONObject wrap = new JSONObject();
+        try {
+            wrap.put("count", hits.size());
+            wrap.put("since_ms", since);
+            wrap.put("hits", arr);
+        } catch (Exception ignored) {
+        }
+        return jsonRow("hits_json", wrap.toString());
     }
 
     private static Cursor disabledRow() {

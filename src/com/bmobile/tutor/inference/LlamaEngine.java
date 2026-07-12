@@ -43,12 +43,17 @@ public final class LlamaEngine {
 
     public static native String nativeGetLoadStats();
 
+    public static native void nativeResetSession(long handle);
+
+    public static native int nativeGetSessionPast(long handle);
+
     public static native String nativeGenerate(
-            long handle, String prompt, int maxTokens, float temperature);
+            long handle, String prompt, int maxTokens, float temperature,
+            boolean appendSession, boolean keepSession);
 
     public static native void nativeGenerateStream(
             long handle, String prompt, int maxTokens, float temperature,
-            LlamaTokenCallback callback);
+            boolean appendSession, boolean keepSession, LlamaTokenCallback callback);
 
     public static native void nativeUnloadModel(long handle);
 }

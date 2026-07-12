@@ -8,7 +8,9 @@ package com.bmobile.inboxai.download;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.util.Log;
 
+import com.bmobile.inboxai.InboxDeviceProfile;
 import com.bmobile.inboxai.InboxModelSettings;
 import com.bmobile.inboxai.InboxSettings;
 
@@ -17,11 +19,13 @@ import java.io.IOException;
 
 public final class ModelStorage {
 
+    private static final String TAG = "ModelStorage";
     private static final String PREFS = "bmobile_inboxai_models";
     private static final String KEY_INSTALLED_MODES_MASK = "installed_modes_mask";
     private static final String MODELS_DIR = "models";
-    private static final int MIN_SIZE_RATIO_PERCENT = 90;
-    private static final int RECOVER_SIZE_RATIO_PERCENT = 92;
+    /** Match download finalize threshold so partial recoveries are not "installed". */
+    private static final int MIN_SIZE_RATIO_PERCENT = 95;
+    private static final int RECOVER_SIZE_RATIO_PERCENT = 95;
 
     private ModelStorage() {}
 
@@ -38,15 +42,80 @@ public final class ModelStorage {
     }
 
     public static int resolveInferenceMode(Context context, int modelMode) {
-        if (isInstalled(context, modelMode)) {
+        if (isLoadable(context, modelMode)
+                && hasPracticalHeadroom(context, modelMode)) {
             return modelMode;
         }
-        for (ModelCatalog.ModelEntry entry : ModelCatalog.loadAll(context)) {
-            if (isInstalled(context, entry.mode)) {
-                return entry.mode;
+        // On 4 GB phones prefer models that actually mmap with ~1.5 GB free.
+        int[] preferred;
+        if (InboxDeviceProfile.isLowRamDevice(context)) {
+            preferred = new int[] {
+                    InboxModelSettings.MODE_SMART,
+                    InboxModelSettings.MODE_QUICK,
+                    InboxModelSettings.MODE_FLASH,
+                    InboxModelSettings.MODE_TINY,
+                    InboxModelSettings.MODE_BETTER,
+                    InboxModelSettings.MODE_LOGIC,
+                    InboxModelSettings.MODE_FACTS,
+                    InboxModelSettings.MODE_ULTIMATE,
+                    InboxModelSettings.MODE_SUPER,
+                    InboxModelSettings.MODE_SCHOLAR,
+            };
+        } else {
+            preferred = new int[] {
+                    InboxModelSettings.MODE_ULTIMATE,
+                    InboxModelSettings.MODE_SCHOLAR,
+                    InboxModelSettings.MODE_SUPER,
+                    InboxModelSettings.MODE_FACTS,
+                    InboxModelSettings.MODE_BETTER,
+                    InboxModelSettings.MODE_LOGIC,
+                    InboxModelSettings.MODE_SMART,
+                    InboxModelSettings.MODE_QUICK,
+                    InboxModelSettings.MODE_FLASH,
+                    InboxModelSettings.MODE_TINY,
+            };
+        }
+        for (int mode : preferred) {
+            if (isLoadable(context, mode) && hasPracticalHeadroom(context, mode)) {
+                return mode;
+            }
+        }
+        for (int mode : preferred) {
+            if (isLoadable(context, mode)) {
+                return mode;
             }
         }
         return InboxModelSettings.MODE_NONE;
+    }
+
+    /** Soft size check so we do not keep selecting Better/Ultimate when free RAM is tight. */
+    private static boolean hasPracticalHeadroom(Context context, int mode) {
+        ModelCatalog.ModelEntry entry = ModelCatalog.getForMode(context, mode);
+        if (entry == null) {
+            return false;
+        }
+        long avail = InboxDeviceProfile.availMemMb(context);
+        long needMb = Math.max(200L, (entry.sizeBytes / (1024L * 1024L)) * 60L / 100L + 200L);
+        return avail >= needMb;
+    }
+
+    /** Installed on disk and allowed / suitable for this device class. */
+    public static boolean isLoadable(Context context, int mode) {
+        if (!isAvailable(context, mode)) {
+            return false;
+        }
+        if (!InboxDeviceProfile.isModeSupported(context, mode)) {
+            return false;
+        }
+        ModelCatalog.ModelEntry entry = ModelCatalog.getForMode(context, mode);
+        if (entry == null) {
+            return false;
+        }
+        if (entry.minRamMb > 0
+                && InboxDeviceProfile.totalMemMb(context) < entry.minRamMb) {
+            return false;
+        }
+        return true;
     }
 
     public static boolean isInstalled(Context context, int mode) {
@@ -54,12 +123,23 @@ public final class ModelStorage {
             return false;
         }
         ModelCatalog.ModelEntry entry = ModelCatalog.getForMode(context, mode);
-        if (entry == null || !isFileValid(context, entry)) {
-            clearModeBit(context, mode);
-            return false;
+        if (entry != null && isFileValid(context, entry)) {
+            setModeBit(context, mode, true);
+            return true;
         }
-        setModeBit(context, mode, true);
-        return true;
+        clearModeBit(context, mode);
+        return false;
+    }
+
+    /**
+     * True when this mode can be loaded: local GGUF, or Study Helper share of the same
+     * catalog mode. Share availability must not mark the mode "installed" for download UI.
+     */
+    public static boolean isAvailable(Context context, int mode) {
+        if (isInstalled(context, mode)) {
+            return true;
+        }
+        return com.bmobile.inboxai.shared.SharedModelImporter.tutorHasMode(context, mode);
     }
 
     public static int getInstalledModesMask(Context context) {
@@ -70,6 +150,7 @@ public final class ModelStorage {
         purgeCorruptModels(context);
         int mask = 0;
         for (ModelCatalog.ModelEntry entry : ModelCatalog.loadAll(context)) {
+            // Local files only — tutor share is loadable but not "downloaded" for Settings.
             if (isFileValid(context, entry)) {
                 mask |= InboxModelSettings.modeToBit(entry.mode);
             }
@@ -176,7 +257,18 @@ public final class ModelStorage {
             return false;
         }
         long minBytes = entry.sizeBytes * MIN_SIZE_RATIO_PERCENT / 100L;
-        return file.length() >= minBytes;
+        if (file.length() < minBytes) {
+            return false;
+        }
+        if (entry.hasPinnedSha256()) {
+            String hash = ModelFileOps.sha256Hex(file);
+            if (hash == null || !entry.sha256.equalsIgnoreCase(hash)) {
+                Log.w(TAG, "Checksum mismatch for " + entry.label + " mode=" + entry.mode
+                        + " expected=" + entry.sha256 + " actual=" + hash);
+                return false;
+            }
+        }
+        return true;
     }
 
     private static void setModeBit(Context context, int mode, boolean installed) {

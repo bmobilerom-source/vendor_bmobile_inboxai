@@ -24,9 +24,12 @@ public final class InboxAodStore {
                 .putString(KEY_LINE, line == null ? "" : line)
                 .putLong(KEY_UPDATED, System.currentTimeMillis())
                 .apply();
-        InboxSystemSettings.putString(context, InboxSettings.KEY_AOD_LINE, line);
-        InboxSystemSettings.putLong(context, InboxSettings.KEY_AOD_UPDATED,
-                System.currentTimeMillis());
+        // Prefer Settings.System when WRITE_SETTINGS is granted (AOD consumers).
+        if (android.provider.Settings.System.canWrite(context)) {
+            InboxSystemSettings.putString(context, InboxSettings.KEY_AOD_LINE, line);
+            InboxSystemSettings.putLong(context, InboxSettings.KEY_AOD_UPDATED,
+                    System.currentTimeMillis());
+        }
     }
 
     public static String getLine(Context context) {

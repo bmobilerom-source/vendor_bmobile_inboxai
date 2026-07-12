@@ -26,6 +26,7 @@ public final class InboxApplication extends Application {
         ModelStorage.tryRecoverAllModes(this);
         InboxNotifications.ensureChannels(this);
         InboxMemoryGuard.register(this);
+        com.bmobile.inboxai.ingest.SentSmsObserver.start(this);
         if (InboxDiagnostics.debugSurfacesEnabled(this)) {
             android.os.StrictMode.setThreadPolicy(new android.os.StrictMode.ThreadPolicy.Builder()
                     .detectNetwork()

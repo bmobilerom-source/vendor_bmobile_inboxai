@@ -18,9 +18,23 @@ public final class UrgencyScorer {
 
     private static final Pattern PROMO = Pattern.compile(
             "(?i)\\b(sale|promo|discount|unsubscribe|offer|deal|marketing|newsletter)\\b");
+    /** Real urgency — avoid benign "payment received" receipts (see BENIGN_RECEIPT). */
     private static final Pattern URGENT = Pattern.compile(
-            "(?i)\\b(otp|verify|verification|bank|payment|fraud|urgent|security|alert|"
-                    + "password|locked|expire|deadline|asap)\\b");
+            "(?i)\\b(otp|verify|verification|fraud|urgent|security alert|security code|"
+                    + "password|account locked|locked out|expire|deadline|asap|emergency|"
+                    + "unauthorized|suspicious)\\b");
+    /** Confirmation/receipt copy that previously over-fired via payment|bank. */
+    private static final Pattern BENIGN_RECEIPT = Pattern.compile(
+            "(?i)\\b(payment (of|received|successful|confirmed)|thanks for (your )?payment|"
+                    + "receipt|order (shipped|delivered)|tracking)\\b");
+    private static final Pattern BANK_ACTION = Pattern.compile(
+            "(?i)\\b(bank|card ending|declined|overdraft|transfer failed)\\b");
+    private static final Pattern NEEDS_REPLY = Pattern.compile(
+            "(?i)\\b(can you|could you|would you|please (reply|confirm|call|text|let)|"
+                    + "let me know|need you to|need your|confirm|rsvp|pick up|"
+                    + "call me|text me|reply|respond|get back to me|are you (free|coming|there)|"
+                    + "what time|when (are|can|will)|where (are|should)|"
+                    + "coming\\?|available\\?)\\b");
 
     private UrgencyScorer() {}
 
@@ -34,19 +48,37 @@ public final class UrgencyScorer {
             }
             return base;
         }
-        if (URGENT.matcher(combined).find()) {
+        if (BENIGN_RECEIPT.matcher(combined).find()
+                && !URGENT.matcher(combined).find()
+                && !BANK_ACTION.matcher(combined).find()) {
+            return MessageRecord.URGENCY_NORMAL;
+        }
+        if (URGENT.matcher(combined).find() || BANK_ACTION.matcher(combined).find()) {
             return MessageRecord.URGENCY_URGENT;
         }
         if (PROMO.matcher(combined).find()) {
             return MessageRecord.URGENCY_LOW;
         }
+        if (NEEDS_REPLY.matcher(combined).find()
+                || combined.contains("?")) {
+            int level = MessageRecord.URGENCY_ACTION;
+            if (InboxContactAllowlist.isStarredSender(context, sender, title, body)) {
+                return MessageRecord.URGENCY_URGENT;
+            }
+            return level;
+        }
         if (InboxContactAllowlist.isStarredSender(context, sender, title, body)) {
             return MessageRecord.URGENCY_ACTION;
         }
-        if (combined.contains("?") || combined.toLowerCase(Locale.US).contains("please")) {
+        if (combined.toLowerCase(Locale.US).contains("please")) {
             return MessageRecord.URGENCY_ACTION;
         }
         return MessageRecord.URGENCY_NORMAL;
+    }
+
+    /** True when a parent should treat this as something to answer or act on. */
+    public static boolean needsReply(int urgency) {
+        return urgency >= MessageRecord.URGENCY_ACTION;
     }
 
     public static String urgencyLabel(int urgency) {

@@ -16,7 +16,7 @@ import com.bmobile.inboxai.database.MessageStore;
 import com.bmobile.inboxai.overlay.InboxSummaryOverlay;
 import com.bmobile.inboxai.ui.InboxCopyHelper;
 
-/** Notification quick actions: save, dismiss, copy. */
+/** Notification quick actions: save, dismiss, copy, remind, done. */
 public final class InboxNotificationActionReceiver extends BroadcastReceiver {
 
     public static final String EXTRA_MESSAGE_ID = "message_id";
@@ -26,6 +26,8 @@ public final class InboxNotificationActionReceiver extends BroadcastReceiver {
     public static final String ACTION_SAVE = "save";
     public static final String ACTION_DISMISS = "dismiss";
     public static final String ACTION_COPY = "copy";
+    public static final String ACTION_REMIND = "remind";
+    public static final String ACTION_DONE = "done";
 
     @Override
     public void onReceive(Context context, Intent intent) {
@@ -36,10 +38,7 @@ public final class InboxNotificationActionReceiver extends BroadcastReceiver {
         long id = intent.getLongExtra(EXTRA_MESSAGE_ID, -1L);
         int notifId = intent.getIntExtra(EXTRA_NOTIFICATION_ID, -1);
         if (ACTION_DISMISS.equals(action)) {
-            NotificationManager nm = context.getSystemService(NotificationManager.class);
-            if (nm != null && notifId >= 0) {
-                nm.cancel(notifId);
-            }
+            cancelNotif(context, notifId);
             InboxSummaryOverlay.dismiss();
             return;
         }
@@ -59,6 +58,25 @@ public final class InboxNotificationActionReceiver extends BroadcastReceiver {
         }
         if (ACTION_COPY.equals(action)) {
             InboxCopyHelper.copySummary(context, record);
+            return;
+        }
+        if (ACTION_REMIND.equals(action)) {
+            InboxMessageActions.remindInOneHour(context, record);
+            cancelNotif(context, notifId);
+            Toast.makeText(context, R.string.inbox_ai_remind_1h, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (ACTION_DONE.equals(action)) {
+            InboxMessageActions.markHandled(context, record);
+            cancelNotif(context, notifId);
+            Toast.makeText(context, R.string.inbox_ai_mark_done, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private static void cancelNotif(Context context, int notifId) {
+        NotificationManager nm = context.getSystemService(NotificationManager.class);
+        if (nm != null && notifId >= 0) {
+            nm.cancel(notifId);
         }
     }
 }

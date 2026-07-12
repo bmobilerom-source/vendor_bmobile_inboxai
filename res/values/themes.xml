@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.InboxJournal" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="android:statusBarColor">@color/inbox_journal_bg</item>
+        <item name="android:navigationBarColor">@color/inbox_journal_bg</item>
+        <item name="android:windowBackground">@color/inbox_journal_bg</item>
+        <item name="android:colorBackground">@color/inbox_journal_bg</item>
+        <item name="colorPrimary">@color/inbox_journal_primary</item>
+        <item name="colorOnPrimary">@color/inbox_journal_on_primary</item>
+        <item name="colorSecondary">@color/inbox_journal_primary</item>
+        <item name="colorOnSecondary">@color/inbox_journal_on_primary</item>
+        <item name="colorSurface">@color/inbox_journal_surface</item>
+        <item name="colorOnSurface">@color/inbox_journal_on_surface</item>
+        <item name="colorOnSurfaceVariant">@color/inbox_journal_on_surface_variant</item>
+        <item name="colorPrimaryContainer">@color/inbox_journal_surface_variant</item>
+        <item name="colorOnPrimaryContainer">@color/inbox_journal_on_surface</item>
+        <item name="android:textColorPrimary">@color/inbox_journal_on_surface</item>
+        <item name="android:textColorSecondary">@color/inbox_journal_on_surface_variant</item>
+        <item name="bottomNavigationStyle">@style/Widget.InboxJournal.BottomNav</item>
+    </style>
+
+    <style name="Widget.InboxJournal.BottomNav" parent="Widget.MaterialComponents.BottomNavigationView">
+        <item name="android:background">@color/inbox_journal_bg</item>
+        <item name="itemIconTint">@color/inbox_journal_bottom_nav_color</item>
+        <item name="itemTextColor">@color/inbox_journal_bottom_nav_color</item>
+    </style>
+</resources>

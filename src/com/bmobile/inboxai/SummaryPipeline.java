@@ -10,6 +10,7 @@ import android.os.HandlerThread;
 import android.text.TextUtils;
 import android.util.Log;
 
+import com.bmobile.inboxai.database.JournalStore;
 import com.bmobile.inboxai.database.MessageRecord;
 import com.bmobile.inboxai.database.MessageStore;
 import com.bmobile.inboxai.download.ModelStorage;
@@ -19,8 +20,11 @@ import com.bmobile.inboxai.InboxModelSettings;
 import com.bmobile.inboxai.ingest.CallIngestFilter;
 import com.bmobile.inboxai.ingest.InboxContactAllowlist;
 import com.bmobile.inboxai.ingest.PrivacyFilter;
+import com.bmobile.inboxai.journal.JournalSettings;
+import com.bmobile.inboxai.journal.OffensiveWordMatcher;
 import com.bmobile.inboxai.overlay.InboxOverlayCoalescer;
 import com.bmobile.inboxai.overlay.InboxOverlayPolicy;
+import com.bmobile.inboxai.overlay.InboxMediaGuard;
 import com.bmobile.inboxai.overlay.InboxSummaryFallback;
 import com.bmobile.inboxai.overlay.InboxSummaryOverlay;
 import com.bmobile.inboxai.tuning.InboxDiagnostics;
@@ -52,14 +56,23 @@ public final class SummaryPipeline {
         public final String sourceKey;
         public final String notificationKey;
         public final long timestamp;
+        public final String direction;
 
         public IngestRequest(String sourceType, String packageName, String sender, String title,
                 String body, String sourceKey, long timestamp) {
-            this(sourceType, packageName, sender, title, body, sourceKey, null, timestamp);
+            this(sourceType, packageName, sender, title, body, sourceKey, null, timestamp,
+                    MessageRecord.DIRECTION_IN);
         }
 
         public IngestRequest(String sourceType, String packageName, String sender, String title,
                 String body, String sourceKey, String notificationKey, long timestamp) {
+            this(sourceType, packageName, sender, title, body, sourceKey, notificationKey,
+                    timestamp, MessageRecord.DIRECTION_IN);
+        }
+
+        public IngestRequest(String sourceType, String packageName, String sender, String title,
+                String body, String sourceKey, String notificationKey, long timestamp,
+                String direction) {
             this.sourceType = sourceType;
             this.packageName = packageName;
             this.sender = sender;
@@ -68,6 +81,8 @@ public final class SummaryPipeline {
             this.sourceKey = sourceKey;
             this.notificationKey = notificationKey;
             this.timestamp = timestamp;
+            this.direction = TextUtils.isEmpty(direction)
+                    ? MessageRecord.DIRECTION_IN : direction;
         }
     }
 
@@ -101,6 +116,13 @@ public final class SummaryPipeline {
             persist(request, hash, summary);
             return;
         }
+        if (shouldUseDiaryHeuristicOnly(mContext)) {
+            String summary = buildHeuristicSummary(request);
+            recordPipeline(summary, "DIARY", InboxModelSettings.MODE_NONE,
+                    pipelineStart, request.sender);
+            persist(request, hash, summary);
+            return;
+        }
         int mode = ModelStorage.resolveInferenceMode(mContext, InboxModelSettings.getModelMode(mContext));
         if (mode != InboxModelSettings.MODE_NONE) {
             OfflinePolicy.assertOfflineThread(TAG);
@@ -120,7 +142,10 @@ public final class SummaryPipeline {
                         public void onError(String message) {
                             mWorker.post(() -> {
                                 String text = buildHeuristicSummary(request);
-                                recordPipeline(text, "HEURISTIC", mode, pipelineStart, request.sender);
+                                String status = TextUtils.isEmpty(message)
+                                        ? "LLM_FAILED" : ("LLM_FAILED:" + message);
+                                recordPipelineStatus(text, "LLM", mode, pipelineStart,
+                                        request.sender, status);
                                 persist(request, hash, text);
                             });
                         }
@@ -135,9 +160,25 @@ public final class SummaryPipeline {
 
     private static void recordPipeline(String summary, String source, int mode,
             long pipelineStart, String sender) {
+        recordPipelineStatus(summary, source, mode, pipelineStart, sender, "OK");
+    }
+
+    private static void recordPipelineStatus(String summary, String source, int mode,
+            long pipelineStart, String sender, String status) {
         long ms = System.currentTimeMillis() - pipelineStart;
         InboxDiagnostics.record(InboxApplication.get(),
-                new InboxDiagnostics.SummaryTrace(source, mode, 0, ms, "OK", sender, summary));
+                new InboxDiagnostics.SummaryTrace(source, mode, 0, ms, status, sender, summary));
+    }
+
+    /**
+     * Use diary/heuristic only when no loadable model is available.
+     * Journal still records language hits and builds weekly/monthly reviews; it no longer
+     * blocks per-message LLM when a GGUF is installed.
+     */
+    private static boolean shouldUseDiaryHeuristicOnly(android.content.Context context) {
+        int mode = ModelStorage.resolveInferenceMode(
+                context, InboxModelSettings.getModelMode(context));
+        return mode == InboxModelSettings.MODE_NONE;
     }
 
     private static String chooseSummary(IngestRequest request, String llmSummary) {
@@ -170,10 +211,34 @@ public final class SummaryPipeline {
                 request.title);
         record.callCount = InboxSettings.SOURCE_CALL.equals(request.sourceType)
                 ? CallIngestFilter.parseCallCount(request.title, request.body) : 0;
+        record.direction = request.direction;
         record.urgency = UrgencyScorer.score(mContext, request.sourceType, record.sender,
                 record.title, request.body, record.callCount);
+        java.util.List<OffensiveWordMatcher.Match> matches = java.util.Collections.emptyList();
+        if (JournalSettings.isEnabled(mContext)
+                && !InboxSettings.SOURCE_CALL.equals(request.sourceType)) {
+            matches = OffensiveWordMatcher.findMatches(mContext, record.title, request.body);
+            if (!matches.isEmpty() && record.urgency < MessageRecord.URGENCY_ACTION) {
+                record.urgency = MessageRecord.URGENCY_ACTION;
+            }
+        }
         long id = mStore.insert(record);
         record.id = id;
+        if (JournalSettings.isEnabled(mContext)) {
+            try {
+                JournalStore journal = new JournalStore(mContext);
+                journal.recordMessage(record, matches.size());
+                for (OffensiveWordMatcher.Match match : matches) {
+                    journal.insertHit(OffensiveWordMatcher.toHit(match, id, record.timestamp,
+                            record.packageName, record.sender, record.direction));
+                }
+                int retention = Math.max(InboxSettings.getRetentionDays(mContext),
+                        JournalSettings.minRetentionDays(mContext));
+                journal.purgeOld(retention);
+            } catch (RuntimeException e) {
+                Log.e(TAG, "Journal rollup failed id=" + id, e);
+            }
+        }
         if (InboxSettings.diagnostics(mContext)) {
             Log.i(TAG, "Stored message id=" + id + " urgency=" + record.urgency
                     + " summary=" + summary);
@@ -183,7 +248,11 @@ public final class SummaryPipeline {
         try {
             routeOutputs(record, id);
             InboxAodPublisher.publish(mContext, record);
-            mStore.purgeOldUnsaved(InboxSettings.getRetentionDays(mContext));
+            int retention = InboxSettings.getRetentionDays(mContext);
+            if (JournalSettings.isEnabled(mContext)) {
+                retention = Math.max(retention, JournalSettings.minRetentionDays(mContext));
+            }
+            mStore.purgeOldUnsaved(retention);
         } catch (RuntimeException e) {
             Log.e(TAG, "Failed to route message outputs id=" + id, e);
         }
@@ -200,23 +269,25 @@ public final class SummaryPipeline {
             }
             return;
         }
-        if (InboxSettings.isOutputNotif(mContext)) {
-            boolean overlayActive = InboxSettings.isOutputOverlay(mContext)
-                    && android.provider.Settings.canDrawOverlays(mContext);
-            boolean overlayBlocked = overlayActive
-                    && InboxOverlayPolicy.isOverlaySuppressedByForeground(mContext);
-            if (!overlayActive || overlayBlocked) {
-                SummaryNotifier.post(mContext, record, id);
-            }
+        boolean quietHours = InboxQuietHours.isActive(mContext);
+        boolean overlayWanted = InboxSettings.isOutputOverlay(mContext)
+                && android.provider.Settings.canDrawOverlays(mContext);
+        boolean overlayBlocked = quietHours
+                || InboxOverlayPolicy.isOverlaySuppressedByForeground(mContext)
+                || InboxMediaGuard.shouldAvoidOverlay(mContext);
+        boolean showOverlay = overlayWanted && !overlayBlocked;
+
+        // Always keep a shade summary when overlay cannot show (quiet hours / media / Settings).
+        if (InboxSettings.isOutputNotif(mContext) && !showOverlay) {
+            SummaryNotifier.post(mContext, record, id);
         }
-        if (InboxSettings.isOutputOverlay(mContext)) {
-            boolean overlayBlocked =
-                    InboxOverlayPolicy.isOverlaySuppressedByForeground(mContext);
+
+        if (overlayWanted) {
             MessageRecord display = InboxOverlayCoalescer.mergeIfSameThread(mContext, record);
-            if (overlayBlocked) {
-                InboxSummaryFallback.showToastSummary(mContext, display);
-            } else {
+            if (showOverlay) {
                 InboxSummaryOverlay.show(mContext, display);
+            } else if (!quietHours && !InboxMediaGuard.shouldAvoidOverlay(mContext)) {
+                InboxSummaryFallback.showToastSummary(mContext, display);
             }
         }
     }
@@ -225,6 +296,7 @@ public final class SummaryPipeline {
         if (InboxSettings.SOURCE_CALL.equals(request.sourceType)) {
             return CallIngestFilter.heuristicSummary(request.title, request.body);
         }
+        boolean out = MessageRecord.DIRECTION_OUT.equals(request.direction);
         String who = !TextUtils.isEmpty(request.sender) ? request.sender
                 : !TextUtils.isEmpty(request.title) ? request.title : "Unknown";
         String body = request.body;
@@ -232,14 +304,40 @@ public final class SummaryPipeline {
             body = request.title;
         }
         if (TextUtils.isEmpty(body)) {
-            return "Message from " + who;
+            return diaryPrefix(request) + (out ? "Sent to " : "Message from ") + who;
         }
         body = body.replace('\n', ' ').trim();
         body = body.replaceAll("\\s*\\[[A-Z0-9_]+\\]\\s*", " ").trim();
-        if (body.length() > 80) {
-            body = body.substring(0, 77) + "...";
+        String compact = body;
+        if (compact.length() > 100) {
+            int cut = compact.lastIndexOf(' ', 97);
+            if (cut < 40) {
+                cut = 97;
+            }
+            compact = compact.substring(0, cut).trim() + "…";
         }
-        return who + ": " + body;
+        if (out) {
+            return diaryPrefix(request) + "Sent to " + who + " — " + compact;
+        }
+        if (body.contains("?")) {
+            return diaryPrefix(request) + who + " asks: " + compact;
+        }
+        if (body.toLowerCase(java.util.Locale.US).matches(
+                ".*\\b(can you|could you|please|need you|confirm|reply|let me know)\\b.*")) {
+            return diaryPrefix(request) + who + " needs a reply: " + compact;
+        }
+        return diaryPrefix(request) + who + " — " + compact;
+    }
+
+    private static String diaryPrefix(IngestRequest request) {
+        if (!InboxSettings.SOURCE_NOTIFICATION.equals(request.sourceType)
+                || TextUtils.isEmpty(request.packageName)) {
+            return "";
+        }
+        MessageRecord tmp = new MessageRecord();
+        tmp.sourceType = request.sourceType;
+        tmp.packageName = request.packageName;
+        return InboxSourceLabel.chipLabel(tmp) + " · ";
     }
 
     private static String hashContent(IngestRequest request) {

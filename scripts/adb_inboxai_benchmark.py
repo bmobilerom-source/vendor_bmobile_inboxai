@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Benchmark Inbox AI heuristic + LLM summarize latency via InboxDebugProvider."""
+"""Benchmark Inbox AI heuristic + installed LLM tiers via InboxDebugProvider."""
 import json
 import re
 import statistics
@@ -10,7 +10,21 @@ from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-MODES = [(-2, "Heuristic"), (3, "Swift")]
+
+# Mode bit map must match InboxModelSettings.modeToBit (1 << mode).
+KNOWN_MODES = {
+    0: "Quick",
+    1: "Smart",
+    2: "Better",
+    3: "Swift",
+    4: "Scholar",
+    5: "Ultimate",
+    6: "Historian",
+    7: "Plus",
+    9: "Tiny",
+    10: "Flash",
+    11: "Super",
+}
 
 
 def adb(*args):
@@ -31,10 +45,40 @@ def ensure_device():
         die("No ADB device")
     if adb("shell", "pm", "path", "com.bmobile.inboxai").returncode != 0:
         die("BMobileInboxAi not installed")
-    out = content_query("content://com.bmobile.inboxai.debug/stats")
-    if "DISABLED" in out.stdout:
-        adb("shell", "settings", "put", "system", "bmobile_inboxai_diagnostics", "1")
-        adb("shell", "settings", "put", "system", "bmobile_inboxai_enabled", "1")
+    adb("shell", "settings", "put", "system", "bmobile_inboxai_diagnostics", "1")
+    adb("shell", "settings", "put", "system", "bmobile_inboxai_enabled", "1")
+    adb("shell", "am", "broadcast", "-a", "com.bmobile.ai.action.UNLOAD_LLM_PEER",
+        "-p", "com.bmobile.tutor")
+    adb("shell", "am", "broadcast", "-a", "com.bmobile.ai.action.SYNC_SHARED_MODEL",
+        "-p", "com.bmobile.inboxai", "--ei", "target_mode", "9")
+
+
+def parse_status(raw: str):
+    fields = {}
+    for key in ("model_mode", "model_ready", "installed_modes_mask", "model_label",
+                "model_loaded", "model_loadable"):
+        m = re.search(rf"{key}=([^,]+)", raw)
+        if m:
+            fields[key] = m.group(1).strip()
+    return fields
+
+
+def installed_modes():
+    out = content_query("content://com.bmobile.inboxai.status/status")
+    st = parse_status(out.stdout)
+    try:
+        mask = int(st.get("installed_modes_mask", "0") or "0")
+    except ValueError:
+        mask = 0
+    modes = [(-2, "Heuristic")]
+    for mode, label in KNOWN_MODES.items():
+        if mask & (1 << mode):
+            modes.append((mode, label))
+    if len(modes) == 1:
+        print("WARNING: no LLM tiers installed (mask=0); benchmark heuristic only")
+    else:
+        print(f"Installed tiers: {[l for _, l in modes if _ >= 0]} (mask={mask})")
+    return modes, st
 
 
 def parse_row(raw: str):
@@ -76,21 +120,27 @@ def main():
     out_dir = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "scripts" / f"benchmark_{datetime.now():%Y%m%d_%H%M%S}"
     out_dir.mkdir(parents=True, exist_ok=True)
 
+    modes, status = installed_modes()
     samples = [
         ("Mum", "Mum", "Pick up milk on the way home"),
         ("School", "School", "Homework due tomorrow"),
         ("Boss", "Boss", "Meeting at 3pm please confirm"),
     ]
-    report = {}
+    report = {"device_status": status}
     print("=== Inbox AI benchmark ===\n")
-    for mode, label in MODES:
+    for mode, label in modes:
         times = []
         print(f"{label} (mode={mode})")
         for sender, title, body in samples:
             fields = summarize(sender, title, body, mode)
             ms = int(fields.get("latency_ms", 0) or 0)
             times.append(ms)
-            print(f"  {ms:5d} ms  [{fields.get('status')}]  {body[:40]}")
+            st = fields.get("status")
+            print(f"  {ms:5d} ms  [{st}]  {body[:40]}")
+            if mode >= 0 and (st == "ERROR" or "[load_failed]" in (fields.get("summary") or "")
+                              or "[low_memory]" in (fields.get("summary") or "")
+                              or "[unsupported]" in (fields.get("summary") or "")):
+                print(f"         → {(fields.get('summary') or '')[:80]}")
         report[label] = {
             "mode": mode,
             "samples_ms": times,

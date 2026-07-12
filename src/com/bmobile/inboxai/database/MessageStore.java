@@ -149,6 +149,16 @@ public final class MessageStore {
         return new ArrayList<>(map.values());
     }
 
+    /** Recent diary lines for morning/evening digest rollups. */
+    public List<MessageRecord> queryDigestRecords(long sinceMs, int limit) {
+        FeedQuery q = new FeedQuery();
+        q.sinceMs = sinceMs;
+        q.limit = limit;
+        q.hideHandled = true;
+        q.hideSnoozed = true;
+        return queryFeed(q);
+    }
+
     public List<MessageRecord> queryByThread(String threadKey, long sinceMs) {
         if (TextUtils.isEmpty(threadKey)) {
             return new ArrayList<>();
@@ -221,6 +231,23 @@ public final class MessageStore {
         return null;
     }
 
+    public MessageRecord findBySourceKey(String sourceKey, long maxAgeMs) {
+        if (sourceKey == null || sourceKey.isEmpty()) {
+            return null;
+        }
+        long cutoff = System.currentTimeMillis() - maxAgeMs;
+        SQLiteDatabase db = mHelper.getReadableDatabase();
+        try (Cursor c = db.query(MessageDatabaseHelper.TABLE, null,
+                "source_key = ? AND timestamp >= ?",
+                new String[] {sourceKey, Long.toString(cutoff)},
+                null, null, "timestamp DESC", "1")) {
+            if (c.moveToFirst()) {
+                return fromCursor(c);
+            }
+        }
+        return null;
+    }
+
     public MessageRecord findLatestUrgentForAod(long maxAgeMs) {
         long cutoff = System.currentTimeMillis() - maxAgeMs;
         SQLiteDatabase db = mHelper.getReadableDatabase();
@@ -235,6 +262,27 @@ public final class MessageStore {
             }
         }
         return null;
+    }
+
+    /** Unhandled items that need a reply or action, newest/highest urgency first. */
+    public List<MessageRecord> queryUnhandledAction(int limit, long sinceMs) {
+        int capped = Math.max(1, Math.min(limit, 20));
+        long since = sinceMs > 0 ? sinceMs : 0L;
+        SQLiteDatabase db = mHelper.getReadableDatabase();
+        List<MessageRecord> out = new ArrayList<>();
+        try (Cursor c = db.query(MessageDatabaseHelper.TABLE, null,
+                "timestamp >= ? AND urgency >= ? AND handled = 0 AND snoozed_until <= ?",
+                new String[] {
+                        Long.toString(since),
+                        Integer.toString(MessageRecord.URGENCY_ACTION),
+                        Long.toString(System.currentTimeMillis())
+                },
+                null, null, "urgency DESC, timestamp DESC", Integer.toString(capped))) {
+            while (c.moveToNext()) {
+                out.add(fromCursor(c));
+            }
+        }
+        return out;
     }
 
     public int countToday() {
@@ -309,6 +357,8 @@ public final class MessageStore {
         values.put("handled", record.handled ? 1 : 0);
         values.put("snoozed_until", record.snoozedUntil);
         values.put("call_count", record.callCount);
+        values.put("direction", TextUtils.isEmpty(record.direction)
+                ? MessageRecord.DIRECTION_IN : record.direction);
         return values;
     }
 
@@ -332,6 +382,8 @@ public final class MessageStore {
         record.handled = columnInt(c, "handled", 0) == 1;
         record.snoozedUntil = columnLong(c, "snoozed_until", 0L);
         record.callCount = columnInt(c, "call_count", 0);
+        String dir = columnString(c, "direction");
+        record.direction = TextUtils.isEmpty(dir) ? MessageRecord.DIRECTION_IN : dir;
         return record;
     }
 

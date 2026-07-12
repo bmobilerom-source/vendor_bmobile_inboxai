@@ -10,10 +10,17 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.content.Context;
 import android.os.Build;
+import android.util.Log;
 
+/** Creates Inbox AI notification channels with production-safe importance. */
 public final class InboxNotifications {
 
+    private static final String TAG = "InboxNotif";
     private static final String CHANNEL_DOWNLOAD = "inbox_ai_download";
+    public static final String CHANNEL_SUMMARY = "inbox_ai_summary";
+    public static final String CHANNEL_DIGEST = "inbox_ai_digest";
+    public static final String CHANNEL_CATCHUP = "inbox_ai_catchup";
+    public static final String CHANNEL_JOURNAL = "inbox_journal_reviews";
 
     private InboxNotifications() {}
 
@@ -25,14 +32,54 @@ public final class InboxNotifications {
         if (nm == null) {
             return;
         }
-        NotificationChannel channel = new NotificationChannel(
-                CHANNEL_DOWNLOAD,
+        // Silent progress — keep quiet.
+        create(nm, CHANNEL_DOWNLOAD,
                 context.getString(R.string.inbox_ai_download_channel),
-                NotificationManager.IMPORTANCE_MIN);
-        channel.setShowBadge(false);
-        channel.enableVibration(false);
-        channel.setSound(null, null);
-        channel.setDescription(context.getString(R.string.inbox_ai_download_channel_desc));
+                context.getString(R.string.inbox_ai_download_channel_desc),
+                NotificationManager.IMPORTANCE_MIN, false);
+        // Per-message shade summaries stay low-noise.
+        create(nm, CHANNEL_SUMMARY,
+                context.getString(R.string.inbox_ai_channel_name),
+                context.getString(R.string.inbox_ai_channel_desc),
+                NotificationManager.IMPORTANCE_LOW, false);
+        // Parent-facing digests / catch-up / journal must be visible.
+        create(nm, CHANNEL_DIGEST,
+                context.getString(R.string.inbox_ai_digest_channel),
+                context.getString(R.string.inbox_ai_digest_channel_desc),
+                NotificationManager.IMPORTANCE_DEFAULT, true);
+        create(nm, CHANNEL_CATCHUP,
+                context.getString(R.string.inbox_ai_catchup_channel),
+                context.getString(R.string.inbox_ai_catchup_channel_desc),
+                NotificationManager.IMPORTANCE_DEFAULT, true);
+        create(nm, CHANNEL_JOURNAL,
+                context.getString(R.string.inbox_journal_channel),
+                context.getString(R.string.inbox_journal_notif_body),
+                NotificationManager.IMPORTANCE_DEFAULT, true);
+
+        if (!nm.areNotificationsEnabled()) {
+            Log.w(TAG, "App notifications disabled — digests/catch-up will not show until enabled");
+        }
+    }
+
+    private static void create(NotificationManager nm, String id, String name, String desc,
+            int importance, boolean badge) {
+        NotificationChannel existing = nm.getNotificationChannel(id);
+        // Upgrade parent-facing channels that were created too quiet on earlier builds.
+        if (existing != null && existing.getImportance() < importance
+                && importance >= NotificationManager.IMPORTANCE_DEFAULT) {
+            nm.deleteNotificationChannel(id);
+            existing = null;
+        }
+        if (existing != null) {
+            return;
+        }
+        NotificationChannel channel = new NotificationChannel(id, name, importance);
+        channel.setDescription(desc);
+        channel.setShowBadge(badge);
+        if (importance <= NotificationManager.IMPORTANCE_LOW) {
+            channel.enableVibration(false);
+            channel.setSound(null, null);
+        }
         nm.createNotificationChannel(channel);
     }
 

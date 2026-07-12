@@ -10,10 +10,10 @@ import android.text.TextUtils;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
-/** Trim inbox summaries — one short sentence, no assistant disclaimers. */
+/** Trim inbox summaries — up to two clear sentences, no assistant disclaimers. */
 public final class LlmResponseCleaner {
 
-    private static final int MAX_WORDS = 35;
+    private static final int MAX_WORDS = 80;
 
     private static final String IM_END = "<|" + "im_end" + "|>";
     private static final String[] CHAT_TOKENS = {
@@ -74,7 +74,7 @@ public final class LlmResponseCleaner {
             text = text.substring(0, stop.start()).trim();
         }
         text = text.replaceAll("\\s+", " ").trim();
-        text = firstSentence(text);
+        text = firstSentences(text, 2);
         text = limitWords(text, MAX_WORDS);
         if (isDegenerate(text) || looksLikeLowQuality(text)) {
             return "";
@@ -206,16 +206,21 @@ public final class LlmResponseCleaner {
         }
     }
 
-    private static String firstSentence(String text) {
-        if (TextUtils.isEmpty(text)) {
+    /** Keep up to {@code maxSentences} complete sentences so summaries are not cut mid-thought. */
+    private static String firstSentences(String text, int maxSentences) {
+        if (TextUtils.isEmpty(text) || maxSentences <= 0) {
             return text;
         }
+        int found = 0;
         int end = -1;
         for (int i = 0; i < text.length(); i++) {
             char c = text.charAt(i);
             if (c == '.' || c == '!' || c == '?') {
+                found++;
                 end = i;
-                break;
+                if (found >= maxSentences) {
+                    break;
+                }
             }
         }
         if (end >= 8) {

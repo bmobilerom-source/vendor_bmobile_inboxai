@@ -59,7 +59,8 @@ public final class InboxDiagnostics {
         }
         synchronized (InboxDiagnostics.class) {
             sTotal++;
-            if ("HEURISTIC".equals(event.source)) {
+            // DIARY is the journal/no-model heuristic path; count with HEURISTIC.
+            if ("HEURISTIC".equals(event.source) || "DIARY".equals(event.source)) {
                 sHeuristicHits++;
                 sHeuristicMsSum += event.latencyMs;
             } else if ("LLM".equals(event.source)) {

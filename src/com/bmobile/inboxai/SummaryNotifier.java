@@ -6,42 +6,28 @@
 package com.bmobile.inboxai;
 
 import android.app.Notification;
-import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
-import android.os.Build;
 
 import com.bmobile.inboxai.database.MessageRecord;
 import com.bmobile.inboxai.ui.InboxSummaryDetailActivity;
 
 final class SummaryNotifier {
 
-    private static final String CHANNEL_ID = "inbox_ai_summary";
-
     private SummaryNotifier() {}
 
     static void post(Context context, MessageRecord record, long id) {
-        postWithImportance(context, record, id, record != null
-                && record.urgency >= com.bmobile.inboxai.database.MessageRecord.URGENCY_URGENT
-                ? NotificationManager.IMPORTANCE_DEFAULT
-                : NotificationManager.IMPORTANCE_LOW);
+        postInternal(context, record, id);
     }
 
-    static void postWithImportance(Context context, MessageRecord record, long id, int importance) {
+    private static void postInternal(Context context, MessageRecord record, long id) {
         NotificationManager nm = context.getSystemService(NotificationManager.class);
         if (nm == null) {
             return;
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            NotificationChannel channel = new NotificationChannel(
-                    CHANNEL_ID,
-                    context.getString(R.string.inbox_ai_channel_name),
-                    importance);
-            channel.setShowBadge(false);
-            nm.createNotificationChannel(channel);
-        }
+        InboxNotifications.ensureChannels(context);
         int notifId = (int) (id & 0xFFFF);
         Intent detail = new Intent(context, InboxSummaryDetailActivity.class);
         detail.putExtra(InboxSummaryDetailActivity.EXTRA_MESSAGE_ID, id);
@@ -50,17 +36,22 @@ final class SummaryNotifier {
                 context, notifId, detail,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
-        PendingIntent copyPending = actionPending(context, notifId, id,
-                InboxNotificationActionReceiver.ACTION_COPY, notifId + 1);
+        PendingIntent remindPending = actionPending(context, notifId, id,
+                InboxNotificationActionReceiver.ACTION_REMIND, notifId + 1);
+        PendingIntent donePending = actionPending(context, notifId, id,
+                InboxNotificationActionReceiver.ACTION_DONE, notifId + 2);
         PendingIntent savePending = actionPending(context, notifId, id,
-                InboxNotificationActionReceiver.ACTION_SAVE, notifId + 2);
-        PendingIntent dismissPending = actionPending(context, notifId, id,
-                InboxNotificationActionReceiver.ACTION_DISMISS, notifId + 3);
+                InboxNotificationActionReceiver.ACTION_SAVE, notifId + 3);
+
+        String title = record.summary;
+        if (UrgencyScorer.needsReply(record.urgency)) {
+            title = context.getString(R.string.inbox_ai_needs_reply) + " · " + title;
+        }
 
         Notification.Builder builder =
-                new Notification.Builder(context, CHANNEL_ID)
+                new Notification.Builder(context, InboxNotifications.CHANNEL_SUMMARY)
                         .setSmallIcon(android.R.drawable.ic_dialog_email)
-                        .setContentTitle(record.summary)
+                        .setContentTitle(title)
                         .setContentText(record.title)
                         .setContentIntent(contentIntent)
                         .setAutoCancel(true)
@@ -69,14 +60,14 @@ final class SummaryNotifier {
                         .setLocalOnly(true)
                         .setCategory(Notification.CATEGORY_STATUS)
                         .addAction(new Notification.Action.Builder(
-                                null, context.getString(R.string.inbox_ai_copy_summary),
-                                copyPending).build())
+                                null, context.getString(R.string.inbox_ai_remind_1h),
+                                remindPending).build())
+                        .addAction(new Notification.Action.Builder(
+                                null, context.getString(R.string.inbox_ai_mark_done),
+                                donePending).build())
                         .addAction(new Notification.Action.Builder(
                                 null, context.getString(R.string.inbox_ai_save_summary),
-                                savePending).build())
-                        .addAction(new Notification.Action.Builder(
-                                null, context.getString(R.string.inbox_ai_dismiss),
-                                dismissPending).build());
+                                savePending).build());
         nm.notify(notifId, builder.build());
     }
 

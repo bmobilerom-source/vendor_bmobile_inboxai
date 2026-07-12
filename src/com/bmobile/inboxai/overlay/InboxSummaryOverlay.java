@@ -5,6 +5,7 @@
  */
 package com.bmobile.inboxai.overlay;
 
+import android.app.KeyguardManager;
 import android.content.Context;
 import android.content.res.Configuration;
 import android.graphics.PixelFormat;
@@ -16,6 +17,7 @@ import android.util.Log;
 import android.util.TypedValue;
 import android.view.ContextThemeWrapper;
 import android.view.Gravity;
+import android.view.View;
 import android.view.WindowManager;
 
 import com.bmobile.inboxai.InboxSettings;
@@ -48,6 +50,13 @@ public final class InboxSummaryOverlay {
             }
             return;
         }
+        if (InboxMediaGuard.shouldAvoidOverlay(context)) {
+            if (InboxSettings.diagnostics(context)) {
+                Log.d(TAG, "skip overlay: media playing, using fallback");
+            }
+            InboxSummaryFallback.showToastSummary(context, record);
+            return;
+        }
         if (record == null) {
             return;
         }
@@ -66,15 +75,18 @@ public final class InboxSummaryOverlay {
         sCard.setStartExpanded(false);
         sCard.setCallback(InboxSummaryOverlay::dismiss);
         int type = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
+        int flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                | WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM;
+        KeyguardManager keyguard = context.getSystemService(KeyguardManager.class);
+        if (keyguard != null && keyguard.isKeyguardLocked()) {
+            flags |= WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED;
+        }
         WindowManager.LayoutParams params = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.WRAP_CONTENT,
                 type,
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
-                        | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
-                        | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                        | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
-                        | WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED,
+                flags,
                 PixelFormat.TRANSLUCENT);
         params.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
         params.y = context.getResources().getDimensionPixelSize(R.dimen.inbox_overlay_margin_bottom);
@@ -85,6 +97,7 @@ public final class InboxSummaryOverlay {
         sCard.setClickable(true);
         sCard.setFocusable(false);
         sCard.setFocusableInTouchMode(false);
+        sCard.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         try {
             sWindowManager.addView(sCard, params);
         } catch (WindowManager.BadTokenException | IllegalStateException e) {
@@ -103,7 +116,10 @@ public final class InboxSummaryOverlay {
         if (InboxSettings.diagnostics(context)) {
             Log.i(TAG, "overlay shown id=" + record.id + " summary=" + record.summary);
         }
-        MessageNotificationListenerService.cancelNotificationKey(context, record.notificationKey);
+        sHandler.postDelayed(
+                () -> MessageNotificationListenerService.cancelNotificationKey(
+                        context, record.notificationKey, record.packageName),
+                300L);
         sHandler.removeCallbacks(sDismissRunnable);
         sHandler.postDelayed(sDismissRunnable, AUTO_DISMISS_MS);
     }

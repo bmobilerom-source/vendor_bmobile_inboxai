@@ -53,7 +53,7 @@
                     android:id="@+id/inbox_card_collapsed_title"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:maxLines="3"
+                    android:maxLines="6"
                     android:ellipsize="end"
                     android:textAppearance="@style/InboxOverlayTextCollapsed" />
 
@@ -209,6 +209,31 @@
                     android:text="@string/inbox_ai_copy_number"
                     android:textAppearance="@style/InboxOverlayTextAction" />
             </LinearLayout>
+
+            <TextView
+                android:id="@+id/inbox_reply_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="@string/inbox_ai_suggested_replies"
+                android:textAppearance="@style/InboxOverlayTextLabel"
+                android:visibility="gone" />
+
+            <HorizontalScrollView
+                android:id="@+id/inbox_reply_scroll"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:scrollbars="none"
+                android:overScrollMode="never"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:id="@+id/inbox_reply_chips"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal" />
+            </HorizontalScrollView>
 
             <HorizontalScrollView
                 android:layout_width="match_parent"

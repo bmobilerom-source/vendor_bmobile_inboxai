@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""E2E ingest → feed latency for Inbox AI."""
+"""E2E ingest → feed latency for Inbox AI (sourceKey-matched)."""
 import json
 import re
 import subprocess
@@ -35,7 +35,7 @@ def parse_ingest(raw: str):
     blob = " ".join(s.strip() for s in raw.splitlines() if s.strip())
     blob = re.sub(r"^Row:\s*\d+\s*", "", blob)
     fields = {}
-    for key in ("status", "source", "summary", "latency_ms"):
+    for key in ("status", "source", "summary", "latency_ms", "expect_pass"):
         m = re.search(rf"{key}=([^,]+)", blob)
         if m:
             fields[key] = m.group(1).strip()
@@ -53,8 +53,21 @@ def probe_ingest(sender, title, body, timeout_ms=15000):
     uri = f"content://com.bmobile.inboxai.debug/ingest?{params}"
     out = content_query(uri)
     if "status=" not in out.stdout:
-        return {"status": "ERR", "latency_ms": "0"}
+        return {"status": "ERR", "latency_ms": "0", "summary": ""}
     return parse_ingest(out.stdout)
+
+
+def body_quality_ok(sender, body, summary):
+    """Fail if summary is generic 'Message from X' without body content."""
+    if not summary:
+        return False
+    generic = f"Message from {sender}"
+    if summary.strip() == generic or summary.strip().startswith(generic + " ["):
+        return False
+    # Require at least one meaningful token from the body.
+    tokens = [t.lower() for t in re.split(r"\W+", body) if len(t) >= 4]
+    low = summary.lower()
+    return any(t in low for t in tokens[:6]) if tokens else True
 
 
 def main():
@@ -74,13 +87,25 @@ def main():
         fields = probe_ingest(sender, title, body)
         ms = int(fields.get("latency_ms", 0) or 0)
         times.append(ms)
-        ok = fields.get("status") == "PASS"
+        summary = fields.get("summary") or ""
+        status_ok = fields.get("status") == "PASS"
+        quality_ok = body_quality_ok(sender, body, summary)
+        ok = status_ok and quality_ok
         rows.append({"sender": sender, "body": body, "ms": ms, "pass": ok,
-                     "summary": fields.get("summary", "")})
-        print(f"  {'PASS' if ok else 'FAIL'}  {ms:5d} ms  {body[:45]}")
+                     "status": fields.get("status"), "summary": summary,
+                     "quality_ok": quality_ok})
+        note = "" if quality_ok else " [generic summary]"
+        print(f"  {'PASS' if ok else 'FAIL'}  {ms:5d} ms  {body[:45]}{note}")
+        if summary:
+            print(f"         → {summary[:80]}")
 
-    report = {"cases": rows, "p95_ms": sorted(times)[min(int(len(times) * 0.95), len(times) - 1)] if times else 0,
-              "avg_ms": sum(times) / len(times) if times else 0}
+    report = {
+        "cases": rows,
+        "p95_ms": sorted(times)[min(int(len(times) * 0.95), len(times) - 1)] if times else 0,
+        "avg_ms": sum(times) / len(times) if times else 0,
+        "pass_count": sum(1 for r in rows if r["pass"]),
+        "fail_count": sum(1 for r in rows if not r["pass"]),
+    }
     (out_dir / "inbox_e2e.json").write_text(json.dumps(report, indent=2))
     print(f"\nSaved: {out_dir / 'inbox_e2e.json'}")
 

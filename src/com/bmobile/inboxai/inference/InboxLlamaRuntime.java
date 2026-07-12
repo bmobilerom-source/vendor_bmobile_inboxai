@@ -36,6 +36,7 @@ public final class InboxLlamaRuntime {
     private long mHandle;
     private int mLoadedMode = InboxModelSettings.MODE_NONE;
     private ModelCatalog.ModelEntry mLoadedEntry;
+    private com.bmobile.inboxai.shared.SharedModelImporter.ResolvedModel mSharedModel;
 
     private InboxLlamaRuntime() {}
 
@@ -58,6 +59,62 @@ public final class InboxLlamaRuntime {
         summarizeForMode(context, mode, sender, title, body, callback);
     }
 
+    public void summarizeDigest(Context context, int mode, String digestLines,
+            SummarizeCallback callback) {
+        summarizeWithPrompt(context, mode, digestLines, false, callback);
+    }
+
+    /** Week/month journal analysis over a gathered fact pack. */
+    public void summarizeJournal(Context context, int mode, String factPack,
+            SummarizeCallback callback) {
+        summarizeWithPrompt(context, mode, factPack, true, callback);
+    }
+
+    private void summarizeWithPrompt(Context context, int mode, String lines, boolean journal,
+            SummarizeCallback callback) {
+        if (callback == null) {
+            return;
+        }
+        mIdleHandler.removeCallbacks(mIdleUnload);
+        mExecutor.execute(() -> {
+            Context app = context.getApplicationContext();
+            long start = System.currentTimeMillis();
+            if (mode == InboxModelSettings.MODE_NONE || !LlamaEngine.isAvailable()) {
+                callback.onError("no_model");
+                return;
+            }
+            try {
+                OfflinePolicy.assertOfflineThread(TAG);
+                String loadError = ensureLoaded(app, mode);
+                if (loadError != null) {
+                    callback.onError(loadError);
+                    return;
+                }
+                String prompt = journal
+                        ? JournalPromptBuilder.buildPrompt(mLoadedEntry, lines)
+                        : DigestPromptBuilder.buildPrompt(mLoadedEntry, lines);
+                int maxTok = journal
+                        ? Math.min(Math.max(mLoadedEntry.maxTokens, 256), 512)
+                        : Math.min(mLoadedEntry.maxTokens, 160);
+                String raw = LlamaEngine.nativeGenerate(
+                        mHandle, prompt, maxTok, mLoadedEntry.temperature, false, false);
+                String cleaned = LlmResponseCleaner.clean(raw);
+                if (TextUtils.isEmpty(cleaned)) {
+                    callback.onError("empty");
+                } else {
+                    recordLlm(app, mode, System.currentTimeMillis() - start, "OK",
+                            journal ? "journal" : "digest", cleaned);
+                    callback.onComplete(cleaned);
+                }
+            } catch (Throwable t) {
+                Log.e(TAG, journal ? "Journal summarize failed" : "Digest summarize failed", t);
+                callback.onError("inference_failed");
+            } finally {
+                scheduleIdleUnload();
+            }
+        });
+    }
+
     public void summarizeForMode(Context context, int mode, String sender, String title, String body,
             SummarizeCallback callback) {
         if (callback == null) {
@@ -73,24 +130,111 @@ public final class InboxLlamaRuntime {
             }
             try {
                 OfflinePolicy.assertOfflineThread(TAG);
-                if (!ensureLoaded(app, mode)) {
-                    callback.onError("load_failed");
+                int loadedMode = mode;
+                String loadError = ensureLoaded(app, loadedMode);
+                if (loadError != null) {
+                    int fallback = nextSmallerLoadableMode(app, loadedMode);
+                    while (fallback != InboxModelSettings.MODE_NONE && loadError != null) {
+                        Log.w(TAG, "Load failed mode=" + loadedMode + " (" + loadError
+                                + "), trying fallback mode=" + fallback);
+                        loadedMode = fallback;
+                        loadError = ensureLoaded(app, loadedMode);
+                        if (loadError == null) {
+                            break;
+                        }
+                        fallback = nextSmallerLoadableMode(app, loadedMode);
+                    }
+                }
+                if (loadError != null) {
+                    recordLlm(app, mode, System.currentTimeMillis() - start, "LOAD_FAILED",
+                            sender, loadError);
+                    callback.onError(loadError);
                     return;
                 }
                 String prompt = SummaryPromptBuilder.buildPrompt(mLoadedEntry, sender, title, body);
+                int maxTok = Math.min(Math.max(mLoadedEntry.maxTokens, 64), 128);
                 String raw = LlamaEngine.nativeGenerate(
-                        mHandle, prompt, mLoadedEntry.maxTokens, mLoadedEntry.temperature);
+                        mHandle, prompt, maxTok, mLoadedEntry.temperature, false, false);
                 String cleaned = LlmResponseCleaner.clean(raw);
                 long ms = System.currentTimeMillis() - start;
                 if (TextUtils.isEmpty(cleaned)) {
-                    recordLlm(app, mode, ms, "EMPTY", sender, "");
+                    recordLlm(app, loadedMode, ms, "EMPTY", sender, "");
                     callback.onError("empty");
                 } else {
-                    recordLlm(app, mode, ms, "OK", sender, cleaned);
+                    recordLlm(app, loadedMode, ms, "OK", sender, cleaned);
                     callback.onComplete(cleaned);
                 }
             } catch (Throwable t) {
                 Log.e(TAG, "Summarize failed", t);
+                callback.onError("inference_failed");
+            } finally {
+                scheduleIdleUnload();
+            }
+        });
+    }
+
+    /** Prefer a smaller installed model when the selected tier cannot mmap. */
+    private static int nextSmallerLoadableMode(Context context, int failedMode) {
+        int[] cascade = {
+                InboxModelSettings.MODE_SMART,
+                InboxModelSettings.MODE_QUICK,
+                InboxModelSettings.MODE_FLASH,
+                InboxModelSettings.MODE_TINY,
+        };
+        ModelCatalog.ModelEntry failed = ModelCatalog.getForMode(context, failedMode);
+        long failedSize = failed != null ? failed.sizeBytes : Long.MAX_VALUE;
+        for (int candidate : cascade) {
+            if (candidate == failedMode || !ModelStorage.isLoadable(context, candidate)) {
+                continue;
+            }
+            ModelCatalog.ModelEntry next = ModelCatalog.getForMode(context, candidate);
+            if (next != null && next.sizeBytes < failedSize) {
+                return candidate;
+            }
+        }
+        for (int candidate : cascade) {
+            if (candidate != failedMode && ModelStorage.isLoadable(context, candidate)) {
+                return candidate;
+            }
+        }
+        return InboxModelSettings.MODE_NONE;
+    }
+
+    /** Two short reply drafts for copy-to-clipboard chips (never auto-send). */
+    public void suggestReplies(Context context, int mode, String sender, String title, String body,
+            SummarizeCallback callback) {
+        if (callback == null) {
+            return;
+        }
+        mIdleHandler.removeCallbacks(mIdleUnload);
+        mExecutor.execute(() -> {
+            Context app = context.getApplicationContext();
+            long start = System.currentTimeMillis();
+            if (mode == InboxModelSettings.MODE_NONE || !LlamaEngine.isAvailable()) {
+                callback.onError("no_model");
+                return;
+            }
+            try {
+                OfflinePolicy.assertOfflineThread(TAG);
+                String loadError = ensureLoaded(app, mode);
+                if (loadError != null) {
+                    callback.onError(loadError);
+                    return;
+                }
+                String prompt = ReplyPromptBuilder.buildPrompt(mLoadedEntry, sender, title, body);
+                String raw = LlamaEngine.nativeGenerate(
+                        mHandle, prompt, Math.min(mLoadedEntry.maxTokens, 64),
+                        mLoadedEntry.temperature, false, false);
+                long ms = System.currentTimeMillis() - start;
+                if (TextUtils.isEmpty(raw) || TextUtils.isEmpty(raw.trim())) {
+                    recordLlm(app, mode, ms, "EMPTY", sender, "");
+                    callback.onError("empty");
+                } else {
+                    recordLlm(app, mode, ms, "OK", sender, raw.trim());
+                    callback.onComplete(raw.trim());
+                }
+            } catch (Throwable t) {
+                Log.e(TAG, "suggestReplies failed", t);
                 callback.onError("inference_failed");
             } finally {
                 scheduleIdleUnload();
@@ -138,37 +282,117 @@ public final class InboxLlamaRuntime {
                 mLoadedMode = InboxModelSettings.MODE_NONE;
                 mLoadedEntry = null;
             }
+            if (mSharedModel != null) {
+                mSharedModel.close();
+                mSharedModel = null;
+            }
         }
     }
 
-    private synchronized boolean ensureLoaded(Context context, int mode) {
+    /**
+     * @return null on success, otherwise a stable error token for debug probes
+     *         ({@code unsupported}, {@code low_memory}, {@code load_failed}, …).
+     */
+    private synchronized String ensureLoaded(Context context, int mode) {
         if (mHandle != 0 && mLoadedMode == mode) {
-            return true;
+            return null;
         }
+        // Drop Study Helper weights first (sync) so 4 GB devices never hold two mmaps.
+        com.bmobile.inboxai.shared.BMobileAiLlmCoordinator.requestPeerUnload(context);
         if (mHandle != 0) {
             LlamaEngine.nativeUnloadModel(mHandle);
             mHandle = 0;
+            mLoadedMode = InboxModelSettings.MODE_NONE;
+            mLoadedEntry = null;
+        }
+        if (mSharedModel != null) {
+            mSharedModel.close();
+            mSharedModel = null;
+        }
+        if (!InboxDeviceProfile.isModeSupported(context, mode)) {
+            Log.w(TAG, "Mode unsupported on this device mode=" + mode
+                    + " totalMemMb=" + InboxDeviceProfile.totalMemMb(context));
+            return "unsupported";
         }
         ModelCatalog.ModelEntry entry = ModelCatalog.getForMode(context, mode);
         if (entry == null) {
-            return false;
+            Log.w(TAG, "Catalog entry missing for mode=" + mode);
+            return "load_failed";
         }
-        File modelFile = ModelStorage.getModelFile(context, entry);
-        if (!ModelFileOps.looksLikeGguf(modelFile)) {
-            ModelStorage.invalidateMode(context, mode, true);
-            return false;
+        com.bmobile.inboxai.shared.SharedModelImporter.ResolvedModel resolved =
+                com.bmobile.inboxai.shared.SharedModelImporter.resolveForLoad(
+                        context, mode, entry);
+        if (resolved == null || TextUtils.isEmpty(resolved.path)) {
+            Log.w(TAG, "No local or Study Helper model for mode=" + mode);
+            return "load_failed";
+        }
+        mSharedModel = resolved;
+        File modelFile = new File(resolved.path);
+        long fileLen = modelFile.isFile() ? modelFile.length() : 0L;
+        // FD shares may not report length via File.length — still try load.
+        if (!resolved.fromTutor || resolved.path.startsWith("/")) {
+            if (!resolved.path.startsWith("/proc/") && !ModelFileOps.looksLikeGguf(modelFile)) {
+                Log.w(TAG, "GGUF magic invalid mode=" + mode
+                        + " path=" + resolved.path + " len=" + fileLen);
+                ModelStorage.invalidateMode(context, mode, true);
+                mSharedModel.close();
+                mSharedModel = null;
+                return "load_failed";
+            }
+        }
+        if (!InboxDeviceProfile.hasLoadHeadroom(context, entry)) {
+            Log.w(TAG, "Insufficient RAM to load mode=" + mode
+                    + " label=" + entry.label
+                    + " sizeBytes=" + entry.sizeBytes
+                    + " availMemMb=" + InboxDeviceProfile.availMemMb(context)
+                    + " fileLen=" + fileLen);
+            mSharedModel.close();
+            mSharedModel = null;
+            return "low_memory";
         }
         InboxDeviceProfile.LoadProfile profile = InboxDeviceProfile.profileForMode(context, mode);
         int threads = InboxDeviceProfile.resolveThreadCount(context);
         int contextSize = InboxDeviceProfile.effectiveContextSize(context, entry.contextSize);
+        Log.i(TAG, "nativeLoadModel mode=" + mode
+                + " path=" + resolved.path
+                + " shared=" + resolved.fromTutor
+                + " fileLen=" + fileLen
+                + " expected=" + entry.sizeBytes
+                + " ctx=" + contextSize
+                + " threads=" + threads
+                + " availMemMb=" + InboxDeviceProfile.availMemMb(context));
         mHandle = LlamaEngine.nativeLoadModel(
-                modelFile.getAbsolutePath(), contextSize, 0, threads,
+                resolved.path, contextSize, 0, threads,
                 profile.mlock, profile.nBatch, profile.nUbatch, profile.quantizeKvCache);
         if (mHandle == 0) {
-            return false;
+            Log.e(TAG, "nativeLoadModel returned 0 mode=" + mode
+                    + " path=" + resolved.path
+                    + " shared=" + resolved.fromTutor
+                    + " availMemMb=" + InboxDeviceProfile.availMemMb(context));
+            mSharedModel.close();
+            mSharedModel = null;
+            // If FD share failed, try one-time copy import then reload once.
+            if (resolved.fromTutor && resolved.path.startsWith("/proc/")
+                    && com.bmobile.inboxai.shared.SharedModelImporter.ensureFromTutor(
+                            context, mode)) {
+                File copied = ModelStorage.getModelFile(context, entry);
+                if (ModelFileOps.looksLikeGguf(copied)
+                        && InboxDeviceProfile.hasLoadHeadroom(context, entry)) {
+                    mHandle = LlamaEngine.nativeLoadModel(
+                            copied.getAbsolutePath(), contextSize, 0, threads,
+                            profile.mlock, profile.nBatch, profile.nUbatch,
+                            profile.quantizeKvCache);
+                    if (mHandle != 0) {
+                        mLoadedMode = mode;
+                        mLoadedEntry = entry;
+                        return null;
+                    }
+                }
+            }
+            return "load_failed";
         }
         mLoadedMode = mode;
         mLoadedEntry = entry;
-        return true;
+        return null;
     }
 }
