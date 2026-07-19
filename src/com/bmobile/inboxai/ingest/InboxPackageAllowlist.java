@@ -6,6 +6,7 @@
 package com.bmobile.inboxai.ingest;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.provider.Settings;
 import android.text.TextUtils;
 
@@ -23,28 +24,72 @@ public final class InboxPackageAllowlist {
     public static final String KEY_ALLOWLIST_ENABLED = "bmobile_inboxai_allowlist_enabled";
     public static final String KEY_PACKAGE_ALLOWLIST = "bmobile_inboxai_package_allowlist";
 
-    /** Default when allowlist is on and list is empty. */
+    private static final String PREFS = "inbox_package_allowlist";
+
+    /** Default when allowlist is on and list is empty — SMS + major messengers/social. */
     public static final String DEFAULT_PACKAGES =
-            "com.android.mms,"
+            "dev.octoshrimpy.quik.fdroid,"
+                    + "dev.octoshrimpy.quik,"
+                    + "com.android.messaging,"
+                    + "com.android.mms,"
                     + "com.google.android.apps.messaging,"
+                    + "com.android.apps.messaging,"
                     + "com.whatsapp,"
+                    + "com.whatsapp.w4b,"
                     + "com.android.dialer,"
                     + "com.google.android.dialer,"
                     + "com.android.email,"
                     + "com.google.android.gm,"
                     + "org.telegram.messenger,"
+                    + "org.telegram.messenger.web,"
+                    + "org.thunderdog.challegram,"
                     + "org.thoughtcrime.securesms,"
                     + "com.discord,"
-                    + "com.snapchat.android";
+                    + "com.snapchat.android,"
+                    + "com.facebook.orca,"
+                    + "com.facebook.mlite,"
+                    + "com.facebook.katana,"
+                    + "com.instagram.android,"
+                    + "com.instagram.barcelona,"
+                    + "com.twitter.android,"
+                    + "com.zhiliaoapp.musically,"
+                    + "com.ss.android.ugc.trill,"
+                    + "com.reddit.frontpage,"
+                    + "com.viber.voip,"
+                    + "com.skype.raider,"
+                    + "com.microsoft.teams,"
+                    + "com.google.android.apps.dynamite,"
+                    + "com.google.android.apps.messaging,"
+                    + "com.tencent.mm,"
+                    + "jp.naver.line.android,"
+                    + "com.imo.android.imoim,"
+                    + "com.kakao.talk,"
+                    + "com.pinterest,"
+                    + "com.linkedin.android";
 
     private InboxPackageAllowlist() {}
 
+    private static SharedPreferences prefs(Context context) {
+        return context.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+
     public static boolean isAllowlistEnabled(Context context) {
+        SharedPreferences p = prefs(context);
+        if (p.contains(KEY_ALLOWLIST_ENABLED)) {
+            return p.getInt(KEY_ALLOWLIST_ENABLED, 1) == 1;
+        }
         return Settings.System.getInt(context.getContentResolver(), KEY_ALLOWLIST_ENABLED, 1) == 1;
     }
 
     public static Set<String> getAllowedPackages(Context context) {
-        String raw = Settings.System.getString(context.getContentResolver(), KEY_PACKAGE_ALLOWLIST);
+        SharedPreferences p = prefs(context);
+        String raw = null;
+        if (p.contains(KEY_PACKAGE_ALLOWLIST)) {
+            raw = p.getString(KEY_PACKAGE_ALLOWLIST, null);
+        }
+        if (TextUtils.isEmpty(raw)) {
+            raw = Settings.System.getString(context.getContentResolver(), KEY_PACKAGE_ALLOWLIST);
+        }
         if (TextUtils.isEmpty(raw)) {
             raw = DEFAULT_PACKAGES;
         }
@@ -118,9 +163,16 @@ public final class InboxPackageAllowlist {
             case "com.google.android.packageinstaller":
             case "com.android.providers.downloads":
             case "com.android.providers.downloads.ui":
+            case "com.google.android.apps.nbu.files":
+            case "com.android.documentsui":
+            case "com.google.android.documentsui":
+            case "com.android.chrome":
+            case "com.chrome.beta":
+            case "com.android.browser":
+            case "org.mozilla.firefox":
                 return true;
             default:
-                if (pkg.contains("download") && pkg.startsWith("com.android.")) {
+                if (pkg.contains("download")) {
                     return true;
                 }
                 return pkg.startsWith("com.android.internal");
@@ -132,12 +184,8 @@ public final class InboxPackageAllowlist {
     }
 
     public static void setAllowlistEnabled(Context context, boolean enabled) {
-        try {
-            Settings.System.putInt(context.getContentResolver(), KEY_ALLOWLIST_ENABLED,
-                    enabled ? 1 : 0);
-        } catch (SecurityException e) {
-            InboxSystemSettings.putString(context, KEY_ALLOWLIST_ENABLED, enabled ? "1" : "0");
-        }
+        prefs(context).edit().putInt(KEY_ALLOWLIST_ENABLED, enabled ? 1 : 0).commit();
+        InboxSystemSettings.putInt(context, KEY_ALLOWLIST_ENABLED, enabled ? 1 : 0);
     }
 
     public static void setAllowedPackages(Context context, Set<String> packages) {
@@ -156,12 +204,9 @@ public final class InboxPackageAllowlist {
             }
             sb.append(pkg);
         }
-        InboxSystemSettings.putString(context, KEY_PACKAGE_ALLOWLIST, sb.toString());
-        try {
-            Settings.System.putString(context.getContentResolver(), KEY_PACKAGE_ALLOWLIST,
-                    sb.toString());
-        } catch (SecurityException ignored) {
-        }
+        String value = sb.toString();
+        prefs(context).edit().putString(KEY_PACKAGE_ALLOWLIST, value).commit();
+        InboxSystemSettings.putString(context, KEY_PACKAGE_ALLOWLIST, value);
     }
 
     public static void togglePackage(Context context, String packageName, boolean allowed) {
