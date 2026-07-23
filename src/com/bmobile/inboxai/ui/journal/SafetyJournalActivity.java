@@ -5,6 +5,7 @@
  */
 package com.bmobile.inboxai.ui.journal;
 
+import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
@@ -37,10 +38,13 @@ import com.bmobile.inboxai.database.OffensiveHit;
 import com.bmobile.inboxai.database.ReviewReport;
 import com.bmobile.inboxai.ingest.InboxContactAllowlist;
 import com.bmobile.inboxai.ingest.InboxPackageAllowlist;
+import com.bmobile.inboxai.journal.JournalFactPackBuilder;
 import com.bmobile.inboxai.journal.JournalReportBuilder;
 import com.bmobile.inboxai.journal.JournalReportScheduler;
 import com.bmobile.inboxai.journal.JournalSettings;
+import com.bmobile.inboxai.privacy.JournalParentGate;
 import com.bmobile.inboxai.ui.InboxExportHelper;
+import com.bmobile.inboxai.ui.InboxTheme;
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 import com.google.android.material.button.MaterialButton;
@@ -75,10 +79,13 @@ public final class SafetyJournalActivity extends AppCompatActivity {
     private int mSelectedDay = -1;
     private String mSelectedDayKey = "";
     private String mSubPage = "";
+    private boolean mParentUnlocked;
+    private boolean mUiReady;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        InboxTheme.applyActivityTheme(this);
         setContentView(R.layout.activity_safety_journal);
         mToolbar = findViewById(R.id.journal_toolbar);
         mToolbar.setNavigationOnClickListener(v -> {
@@ -92,6 +99,9 @@ public final class SafetyJournalActivity extends AppCompatActivity {
         mContent = findViewById(R.id.journal_content);
         mBottomNav = findViewById(R.id.journal_bottom_nav);
         mBottomNav.setOnItemSelectedListener(item -> {
+            if (!mUiReady) {
+                return false;
+            }
             mSubPage = "";
             int id = item.getItemId();
             if (id == R.id.journal_nav_home) {
@@ -114,15 +124,86 @@ public final class SafetyJournalActivity extends AppCompatActivity {
             }
             return true;
         });
+        mParentUnlocked = savedInstanceState != null
+                && savedInstanceState.getBoolean("parent_unlocked", false);
+        if (JournalSettings.parentLockEnabled(this) && !mParentUnlocked) {
+            mContent.setVisibility(View.INVISIBLE);
+            mBottomNav.setVisibility(View.INVISIBLE);
+            requestParentUnlock();
+            return;
+        }
+        finishUnlockAndShow();
+    }
+
+    private void requestParentUnlock() {
+        Intent confirm = JournalParentGate.createConfirmIntent(this);
+        if (confirm != null) {
+            try {
+                startActivityForResult(confirm, JournalParentGate.REQUEST_CONFIRM);
+                return;
+            } catch (Exception ignored) {
+            }
+        }
+        // No secure lock screen: warn, then continue (cannot enforce PIN).
+        Toast.makeText(this, R.string.inbox_journal_parent_lock_no_credential, Toast.LENGTH_LONG)
+                .show();
+        finishUnlockAndShow();
+    }
+
+    private void finishUnlockAndShow() {
+        mParentUnlocked = true;
+        mUiReady = true;
+        mContent.setVisibility(View.VISIBLE);
+        mBottomNav.setVisibility(View.VISIBLE);
         new JournalStore(this).ensureDefaultWords();
         openInitialPage(getIntent());
+        maybeShowChildNotice();
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != JournalParentGate.REQUEST_CONFIRM) {
+            return;
+        }
+        if (resultCode == Activity.RESULT_OK) {
+            finishUnlockAndShow();
+        } else {
+            finish();
+        }
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putBoolean("parent_unlocked", mParentUnlocked);
+    }
+
+    private void maybeShowChildNotice() {
+        if (!JournalSettings.isEnabled(this)) {
+            return;
+        }
+        if (com.bmobile.inboxai.privacy.ChildNoticeStore.wasShown(this)) {
+            return;
+        }
+        // Mark shown immediately so rotation / re-entry cannot show it again.
+        com.bmobile.inboxai.privacy.ChildNoticeStore.markShown(this);
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle(R.string.inbox_journal_child_notice_title)
+                .setMessage(R.string.inbox_journal_child_notice_body)
+                .setCancelable(false)
+                .setPositiveButton(R.string.inbox_journal_child_notice_ack, (d, w) -> { })
+                .setNeutralButton(R.string.inbox_journal_child_notice_parent, (d, w) -> showAbout())
+                .show();
     }
 
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
-        openInitialPage(intent);
+        if (mUiReady) {
+            openInitialPage(intent);
+        }
     }
 
     @Override
@@ -181,6 +262,24 @@ public final class SafetyJournalActivity extends AppCompatActivity {
         ScrollView scroll = baseScroll();
         LinearLayout root = (LinearLayout) scroll.getChildAt(0);
         addRangeToggles(root, () -> showHome());
+        if (!JournalSettings.isEnabled(this)) {
+            root.addView(sectionLabel(getString(R.string.inbox_journal_home_disabled_title)));
+            root.addView(bodyText(getString(R.string.inbox_journal_home_disabled_body)));
+            MaterialButton enableBtn = primaryButton(
+                    getString(R.string.inbox_journal_home_enable_now));
+            enableBtn.setOnClickListener(v -> {
+                JournalSettings.setEnabled(this, true);
+                JournalReportScheduler.reschedule(this);
+                maybeShowChildNotice();
+                showHome();
+            });
+            root.addView(enableBtn);
+            MaterialButton scheduleBtn = tonalButton(getString(R.string.inbox_journal_page_schedule));
+            scheduleBtn.setOnClickListener(v -> showSchedule());
+            root.addView(scheduleBtn);
+            setPage(scroll);
+            return;
+        }
         JournalStore store = new JournalStore(this);
         long since = sinceMs(mRangeDays);
         int total = store.totalMessages(since);
@@ -412,15 +511,9 @@ public final class SafetyJournalActivity extends AppCompatActivity {
         CheckBox contacts = new CheckBox(this);
         contacts.setText(R.string.inbox_journal_scope_contacts);
         contacts.setChecked(InboxContactAllowlist.contactsOnlyEnabled(this));
-        contacts.setOnCheckedChangeListener((b, checked) -> {
-            try {
-                android.provider.Settings.System.putInt(getContentResolver(),
-                        InboxSettings.KEY_ALLOWLIST_CONTACTS, checked ? 1 : 0);
-            } catch (SecurityException e) {
+        contacts.setOnCheckedChangeListener((b, checked) ->
                 InboxSystemSettings.putInt(this, InboxSettings.KEY_ALLOWLIST_CONTACTS,
-                        checked ? 1 : 0);
-            }
-        });
+                        checked ? 1 : 0));
         root.addView(contacts);
 
         root.addView(sectionLabel(getString(R.string.inbox_journal_scoped_apps)));
@@ -501,6 +594,7 @@ public final class SafetyJournalActivity extends AppCompatActivity {
         ScrollView scroll = baseScroll();
         LinearLayout root = (LinearLayout) scroll.getChildAt(0);
         root.addView(sectionLabel(getString(R.string.inbox_journal_enable_title)));
+        root.addView(bodyText(getString(R.string.inbox_journal_opt_in_hint)));
 
         CheckBox enabled = new CheckBox(this);
         enabled.setText(R.string.inbox_journal_enable);
@@ -508,14 +602,24 @@ public final class SafetyJournalActivity extends AppCompatActivity {
         enabled.setOnCheckedChangeListener((b, checked) -> {
             JournalSettings.setEnabled(this, checked);
             JournalReportScheduler.reschedule(this);
+            if (checked) {
+                maybeShowChildNotice();
+            }
         });
         root.addView(enabled);
+
+        CheckBox parentLock = new CheckBox(this);
+        parentLock.setText(R.string.inbox_journal_parent_lock_toggle);
+        parentLock.setChecked(JournalSettings.parentLockEnabled(this));
+        parentLock.setOnCheckedChangeListener((b, checked) ->
+                JournalSettings.setParentLockEnabled(this, checked));
+        root.addView(parentLock);
 
         CheckBox weekly = new CheckBox(this);
         weekly.setText(R.string.inbox_journal_weekly);
         weekly.setChecked(JournalSettings.weeklyEnabled(this));
         weekly.setOnCheckedChangeListener((b, checked) -> {
-            InboxSystemSettings.putInt(this, JournalSettings.KEY_WEEKLY, checked ? 1 : 0);
+            JournalSettings.setWeeklyEnabled(this, checked);
             JournalReportScheduler.reschedule(this);
         });
         root.addView(weekly);
@@ -524,7 +628,7 @@ public final class SafetyJournalActivity extends AppCompatActivity {
         monthly.setText(R.string.inbox_journal_monthly);
         monthly.setChecked(JournalSettings.monthlyEnabled(this));
         monthly.setOnCheckedChangeListener((b, checked) -> {
-            InboxSystemSettings.putInt(this, JournalSettings.KEY_MONTHLY, checked ? 1 : 0);
+            JournalSettings.setMonthlyEnabled(this, checked);
             JournalReportScheduler.reschedule(this);
         });
         root.addView(monthly);
@@ -533,9 +637,9 @@ public final class SafetyJournalActivity extends AppCompatActivity {
         outgoing.setText(R.string.inbox_journal_outgoing);
         outgoing.setChecked(JournalSettings.ingestOutgoing(this));
         outgoing.setOnCheckedChangeListener((b, checked) ->
-                InboxSystemSettings.putInt(this, JournalSettings.KEY_INGEST_OUTGOING,
-                        checked ? 1 : 0));
+                JournalSettings.setIngestOutgoing(this, checked));
         root.addView(outgoing);
+        root.addView(bodyText(getString(R.string.inbox_journal_outgoing_opt_in_hint)));
 
         if (checkSelfPermission(android.Manifest.permission.READ_SMS)
                 != PackageManager.PERMISSION_GRANTED) {
@@ -633,6 +737,7 @@ public final class SafetyJournalActivity extends AppCompatActivity {
         LinearLayout root = (LinearLayout) scroll.getChildAt(0);
         root.addView(sectionLabel(getString(R.string.inbox_journal_export_title)));
         root.addView(bodyText(getString(R.string.inbox_journal_page_export_sum)));
+        root.addView(bodyText(getString(R.string.inbox_journal_export_privacy_hint)));
         MaterialButton exportSaved = primaryButton(getString(R.string.inbox_journal_export_saved));
         exportSaved.setOnClickListener(v -> InboxExportHelper.exportSaved(this));
         root.addView(exportSaved);
@@ -652,6 +757,8 @@ public final class SafetyJournalActivity extends AppCompatActivity {
         LinearLayout root = (LinearLayout) scroll.getChildAt(0);
         root.addView(sectionLabel(getString(R.string.inbox_journal_page_about)));
         root.addView(bodyText(getString(R.string.inbox_journal_about_body)));
+        root.addView(sectionLabel(getString(R.string.inbox_journal_privacy_notice_title)));
+        root.addView(bodyText(getString(R.string.inbox_journal_privacy_notice_body)));
         root.addView(bodyText("Package: " + getPackageName()));
         root.addView(bodyText(getString(R.string.inbox_journal_about_port)));
         setPage(scroll);
@@ -734,10 +841,20 @@ public final class SafetyJournalActivity extends AppCompatActivity {
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setTextColor(journalColor(R.color.inbox_journal_on_surface));
-        TextView meta = bodyText((ReviewReport.SOURCE_AI.equals(report.source) ? "AI · " : "")
-                + (report.body == null ? "" : preview(report.body, 140)));
+        JournalFactPackBuilder.FactPack pack = JournalFactPackBuilder.build(
+                this, report.kind, report.periodStart, report.periodEnd);
+        String src = ReviewReport.SOURCE_AI.equals(report.source) ? "AI" : "Heuristic";
+        TextView figures = bodyText(src + " · "
+                + pack.totalMessages + " msgs · "
+                + pack.inCount + " in · "
+                + pack.outCount + " out · "
+                + pack.hitCount + " hits · "
+                + pack.urgentCount + " attention");
+        TextView previewTv = bodyText(preview(
+                JournalFactPackBuilder.extractNarrative(report.body, pack), 120));
         box.addView(title);
-        box.addView(meta);
+        box.addView(figures);
+        box.addView(previewTv);
         card.addView(box);
         card.setOnClickListener(v -> {
             Intent i = new Intent(this, JournalReportReaderActivity.class);
@@ -779,8 +896,8 @@ public final class SafetyJournalActivity extends AppCompatActivity {
         label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         label.setTextColor(journalColor(R.color.inbox_journal_on_surface));
         TextView count = new TextView(this);
-        int pct = max <= 0 ? 0 : (a.count * 100 / max);
-        count.setText(a.count + " · " + pct + "%");
+        count.setText(a.count + " · in " + a.inCount + " · out " + a.outCount
+                + (a.hitCount > 0 ? " · hits " + a.hitCount : ""));
         count.setTextColor(journalColor(R.color.inbox_journal_primary));
         box.addView(label, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));

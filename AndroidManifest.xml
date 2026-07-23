@@ -16,6 +16,19 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.WRITE_SETTINGS" />
 
+    <!-- Android 11+ package visibility — required to resolve Study Helper modelshare. -->
+    <queries>
+        <package android:name="com.bmobile.tutor" />
+        <provider android:authorities="com.bmobile.tutor.modelshare" />
+        <provider android:authorities="com.bmobile.tutor.status" />
+        <intent>
+            <action android:name="com.bmobile.ai.action.UNLOAD_LLM_PEER" />
+        </intent>
+        <intent>
+            <action android:name="com.bmobile.ai.action.SYNC_SHARED_MODEL" />
+        </intent>
+    </queries>
+
     <application
         android:name=".InboxApplication"
         android:label="@string/inbox_ai_app_label"
@@ -30,16 +43,13 @@
             android:exported="false"
             android:theme="@android:style/Theme.DeviceDefault.Dialog" />
 
+        <!-- No LAUNCHER — open from Settings → Inbox AI / journal intent -->
         <activity
             android:name=".ui.journal.SafetyJournalActivity"
             android:exported="true"
             android:label="@string/inbox_journal_title"
             android:excludeFromRecents="false"
             android:theme="@style/Theme.InboxJournal">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
             <intent-filter>
                 <action android:name="com.bmobile.inboxai.action.OPEN_JOURNAL" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -87,6 +97,7 @@
             </intent-filter>
         </receiver>
 
+        <!-- Debuggable-only ingest; runtime-gated + disabled on user via InboxDebugSurfaceLock. -->
         <receiver
             android:name=".ingest.DebugIngestReceiver"
             android:exported="true">
@@ -95,6 +106,7 @@
             </intent-filter>
         </receiver>
 
+        <!-- Control plane: runtime InboxAccessGuard (Settings/self only). -->
         <receiver
             android:name=".download.ModelDownloadReceiver"
             android:exported="true">
@@ -167,6 +179,7 @@
             android:exported="true"
             android:grantUriPermissions="false" />
 
+        <!-- Disabled on user builds via InboxDebugSurfaceLock. -->
         <provider
             android:name=".InboxDebugProvider"
             android:authorities="com.bmobile.inboxai.debug"

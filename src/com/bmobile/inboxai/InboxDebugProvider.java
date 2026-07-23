@@ -19,13 +19,15 @@ import com.bmobile.inboxai.database.JournalStore;
 import com.bmobile.inboxai.database.OffensiveHit;
 import com.bmobile.inboxai.debug.InboxDebugProbe;
 import com.bmobile.inboxai.inference.InboxLlamaRuntime;
+import com.bmobile.inboxai.security.InboxAccessGuard;
 import com.bmobile.inboxai.tuning.InboxDiagnostics;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * Debug queries — gated on eng/userdebug or {@code bmobile_inboxai_diagnostics=1}:
+ * Debug queries — eng/userdebug only ({@link android.os.Build#IS_DEBUGGABLE}).
+ * Component is disabled on {@code user} builds via {@link com.bmobile.inboxai.security.InboxDebugSurfaceLock}.
  *   adb shell content query --uri 'content://com.bmobile.inboxai.debug/summarize?sender=Mum&title=Mum&body=Pick%20up%20milk&mode=-2'
  *   adb shell content query --uri content://com.bmobile.inboxai.debug/stats
  */
@@ -53,7 +55,8 @@ public final class InboxDebugProvider extends ContentProvider {
             return null;
         }
         final Context ctx = getContext().getApplicationContext();
-        if (!InboxDiagnostics.debugSurfacesEnabled(ctx)) {
+        if (!InboxDiagnostics.debugSurfacesEnabled(ctx)
+                || !InboxAccessGuard.allowDebugAccess(ctx)) {
             return disabledRow();
         }
         final String path = uri.getPath();
@@ -154,7 +157,7 @@ public final class InboxDebugProvider extends ContentProvider {
         MatrixCursor c = new MatrixCursor(new String[] {"status", "hint"});
         c.addRow(new Object[] {
                 "DISABLED",
-                "Enable: adb shell settings put system bmobile_inboxai_diagnostics 1"
+                "Debug IPC requires a debuggable build (eng/userdebug)"
         });
         return c;
     }
