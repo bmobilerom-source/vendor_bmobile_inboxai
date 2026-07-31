@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="inbox_overlay_card_bg">#1E2028</color>
+    <color name="inbox_overlay_card_stroke">#33FFFFFF</color>
+    <color name="inbox_overlay_chip_bg">#2A2E38</color>
+    <color name="inbox_overlay_chip_text">#90CAF9</color>
+    <color name="inbox_overlay_title">#E8EAED</color>
+    <color name="inbox_overlay_summary">#B0B6BF</color>
+    <color name="inbox_overlay_body">#B0B6BF</color>
+    <color name="inbox_overlay_muted">#8A919C</color>
+    <color name="inbox_overlay_body_bg">#121318</color>
+    <color name="inbox_overlay_divider">#3A3A3C</color>
+    <color name="inbox_overlay_action_bg">#2A2E38</color>
+    <color name="inbox_overlay_action_stroke">#5C6370</color>
+    <color name="inbox_overlay_action_text">#E8EAED</color>
+    <color name="inbox_overlay_icon">#8A919C</color>
+    <color name="inbox_overlay_urgent_accent">#EF9A9A</color>
+
+    <color name="inbox_journal_bg">#121318</color>
+    <color name="inbox_journal_surface">#1E2028</color>
+    <color name="inbox_journal_surface_variant">#2A2E38</color>
+    <color name="inbox_journal_on_surface">#E3E5E8</color>
+    <color name="inbox_journal_on_surface_variant">#B0B6BF</color>
+    <color name="inbox_journal_primary">#90CAF9</color>
+    <color name="inbox_journal_primary_dark">#1565C0</color>
+    <color name="inbox_journal_on_primary">#0D1B4C</color>
+    <color name="inbox_journal_on_toolbar">#FFFFFF</color>
+    <color name="inbox_journal_accent_soft">#64B5F6</color>
+    <color name="inbox_journal_axis">#66B0B6BF</color>
+</resources>

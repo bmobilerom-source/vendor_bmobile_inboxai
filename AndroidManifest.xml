@@ -1,0 +1,191 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.bmobile.inboxai">
+
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.READ_SMS" />
+    <uses-permission android:name="android.permission.RECEIVE_SMS" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" />
+
+    <!-- Android 11+ package visibility — required to resolve Study Helper modelshare. -->
+    <queries>
+        <package android:name="com.bmobile.tutor" />
+        <package android:name="com.bmobile.keyboardai" />
+        <provider android:authorities="com.bmobile.tutor.modelshare" />
+        <provider android:authorities="com.bmobile.tutor.status" />
+        <provider android:authorities="com.bmobile.keyboardai.generate" />
+        <intent>
+            <action android:name="com.bmobile.ai.action.UNLOAD_LLM_PEER" />
+        </intent>
+        <intent>
+            <action android:name="com.bmobile.ai.action.SYNC_SHARED_MODEL" />
+        </intent>
+    </queries>
+
+    <application
+        android:name=".InboxApplication"
+        android:label="@string/inbox_ai_app_label"
+        android:allowBackup="false"
+        android:supportsRtl="true"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:usesCleartextTraffic="false"
+        android:theme="@android:style/Theme.DeviceDefault">
+
+        <activity
+            android:name=".ui.InboxSummaryDetailActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.DeviceDefault.Dialog" />
+
+        <!-- No LAUNCHER — open from Settings → Inbox AI / journal intent -->
+        <activity
+            android:name=".ui.journal.SafetyJournalActivity"
+            android:exported="true"
+            android:label="@string/inbox_journal_title"
+            android:excludeFromRecents="false"
+            android:theme="@style/Theme.InboxJournal">
+            <intent-filter>
+                <action android:name="com.bmobile.inboxai.action.OPEN_JOURNAL" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".ui.journal.JournalReportReaderActivity"
+            android:exported="false"
+            android:parentActivityName=".ui.journal.SafetyJournalActivity"
+            android:theme="@style/Theme.InboxJournal" />
+
+        <receiver
+            android:name=".journal.JournalReportReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.bmobile.inboxai.action.JOURNAL_ALARM" />
+            </intent-filter>
+        </receiver>
+
+        <service
+            android:name=".ingest.MessageNotificationListenerService"
+            android:exported="true"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".download.ModelDownloadService"
+            android:exported="true"
+            android:foregroundServiceType="dataSync">
+            <intent-filter>
+                <action android:name="com.bmobile.inboxai.action.DOWNLOAD_MODEL" />
+            </intent-filter>
+        </service>
+
+        <receiver
+            android:name=".ingest.SmsIngestReceiver"
+            android:exported="true"
+            android:permission="android.permission.BROADCAST_SMS">
+            <intent-filter android:priority="999">
+                <action android:name="android.provider.Telephony.SMS_RECEIVED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Debuggable-only ingest; runtime-gated + disabled on user via InboxDebugSurfaceLock. -->
+        <receiver
+            android:name=".ingest.DebugIngestReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.bmobile.inboxai.action.DEBUG_INGEST" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Control plane: runtime InboxAccessGuard (Settings/self only). -->
+        <receiver
+            android:name=".download.ModelDownloadReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.bmobile.inboxai.action.DOWNLOAD_MODEL" />
+                <action android:name="com.bmobile.inboxai.action.ERASE_ALL" />
+                <action android:name="com.bmobile.inboxai.action.SETTINGS_CHANGED" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".InboxCopyReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".InboxNotificationActionReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".InboxDigestReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.bmobile.inboxai.action.DIGEST_ALARM" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".InboxRemindReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.bmobile.inboxai.action.REMIND" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".InboxCatchupReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.bmobile.inboxai.action.CATCHUP_ALARM" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_CHANGED" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".shared.LlmPeerReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.bmobile.ai.action.UNLOAD_LLM_PEER" />
+                <action android:name="com.bmobile.ai.action.SYNC_SHARED_MODEL" />
+            </intent-filter>
+        </receiver>
+
+        <provider
+            android:name=".InboxStatusProvider"
+            android:authorities="com.bmobile.inboxai.status"
+            android:exported="true"
+            android:grantUriPermissions="false" />
+
+        <provider
+            android:name=".InboxFeedProvider"
+            android:authorities="com.bmobile.inboxai.feed"
+            android:exported="true"
+            android:grantUriPermissions="false" />
+
+        <!-- Disabled on user builds via InboxDebugSurfaceLock. -->
+        <provider
+            android:name=".InboxDebugProvider"
+            android:authorities="com.bmobile.inboxai.debug"
+            android:exported="true"
+            android:grantUriPermissions="false" />
+    </application>
+</manifest>

@@ -1,0 +1,22 @@
+[
+  {"id": "MSG-01", "sender": "Mum", "title": "Mum", "body": "Can you pick up milk on the way home?", "expect_keywords": ["milk", "pick", "home"], "must_not_contain": ["ChatML", "assistant"]},
+  {"id": "MSG-02", "sender": "School", "title": "School", "body": "Homework due tomorrow: maths worksheet page 12.", "expect_keywords": ["homework", "maths", "tomorrow"], "must_not_contain": []},
+  {"id": "MSG-03", "sender": "Boss", "title": "Boss", "body": "Meeting moved to 3pm in room B. Please confirm.", "expect_keywords": ["meeting", "3", "confirm"], "must_not_contain": []},
+  {"id": "MSG-04", "sender": "Bank", "title": "Bank", "body": "Your verification code is 482910. Do not share.", "expect_keywords": ["verification", "code"], "must_not_contain": ["482910"]},
+  {"id": "MSG-05", "sender": "Shop", "title": "Shop", "body": "FLASH SALE 50% off everything! Unsubscribe to opt out.", "expect_keywords": ["sale"], "must_not_contain": []},
+  {"id": "MSG-06", "sender": "+447700900123", "title": "Missed call", "body": "Missed call from +447700900123", "expect_keywords": ["missed", "call"], "must_not_contain": []},
+  {"id": "MSG-07", "sender": "Dad", "title": "Dad", "body": "URGENT: pick up your sister from school now.", "expect_keywords": ["sister", "school", "pick"], "must_not_contain": []},
+  {"id": "MSG-08", "sender": "Friend", "title": "Friend", "body": "Are you free this weekend?", "expect_keywords": ["free", "weekend"], "must_not_contain": []},
+  {"id": "MSG-09", "sender": "Dentist", "title": "Dentist", "body": "Reminder: appointment Tuesday 10:30am.", "expect_keywords": ["appointment", "Tuesday"], "must_not_contain": []},
+  {"id": "MSG-10", "sender": "Amazon", "title": "Amazon", "body": "Your package will arrive today between 2-4pm.", "expect_keywords": ["package", "arrive", "today"], "must_not_contain": []},
+  {"id": "MSG-11", "sender": "Mum", "title": "Mum", "body": "Running 10 minutes late.", "expect_keywords": ["late", "minutes"], "must_not_contain": []},
+  {"id": "MSG-12", "sender": "Gym", "title": "Gym", "body": "Your membership payment failed. Update card details.", "expect_keywords": ["payment", "failed", "card"], "must_not_contain": []},
+  {"id": "MSG-13", "sender": "WhatsApp", "title": "Study group", "body": "Can someone share the science notes?", "expect_keywords": ["science", "notes", "share"], "must_not_contain": []},
+  {"id": "MSG-14", "sender": "Council", "title": "Council", "body": "Bin collection moved to Friday this week.", "expect_keywords": ["bin", "Friday"], "must_not_contain": []},
+  {"id": "MSG-15", "sender": "HR", "title": "HR", "body": "Please sign your timesheet by 5pm today.", "expect_keywords": ["timesheet", "sign", "today"], "must_not_contain": []},
+  {"id": "MSG-16", "sender": "Unknown", "title": "", "body": "Hello", "expect_keywords": ["hello"], "must_not_contain": []},
+  {"id": "MSG-17", "sender": "Mum", "title": "Mum", "body": "Don't forget your PE kit 🎒", "expect_keywords": ["PE", "kit"], "must_not_contain": []},
+  {"id": "MSG-18", "sender": "Doctor", "title": "Doctor", "body": "Test results are ready. Call surgery to discuss.", "expect_keywords": ["results", "call", "surgery"], "must_not_contain": []},
+  {"id": "MSG-19", "sender": "Netflix", "title": "Netflix", "body": "New sign-in from London. Secure your account if this wasn't you.", "expect_keywords": ["sign", "account", "secure"], "must_not_contain": []},
+  {"id": "MSG-20", "sender": "Train", "title": "Train", "body": "Platform change: your train now departs from platform 4.", "expect_keywords": ["platform", "train", "departs"], "must_not_contain": []}
+]

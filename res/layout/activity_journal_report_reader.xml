@@ -1,0 +1,344 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="?android:attr/colorBackground">
+
+    <com.google.android.material.appbar.MaterialToolbar
+        android:id="@+id/report_toolbar"
+        android:layout_width="match_parent"
+        android:layout_height="?attr/actionBarSize"
+        android:background="@color/inbox_journal_primary_dark"
+        app:navigationIconTint="@color/inbox_journal_on_toolbar"
+        app:titleTextColor="@color/inbox_journal_on_toolbar"
+        app:navigationIcon="?attr/homeAsUpIndicator"
+        app:title="@string/inbox_journal_report_reader" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true">
+
+        <LinearLayout
+            android:id="@+id/report_content"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="20dp">
+
+            <TextView
+                android:id="@+id/report_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textSize="26sp"
+                android:textStyle="bold"
+                android:textColor="@color/inbox_journal_on_surface" />
+
+            <TextView
+                android:id="@+id/report_meta"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:textColor="@color/inbox_journal_primary"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/report_period"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:textColor="@color/inbox_journal_on_surface_variant"
+                android:textSize="13sp" />
+
+            <!-- Metric tiles filled in code -->
+            <LinearLayout
+                android:id="@+id/report_metrics"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:orientation="vertical" />
+
+            <TextView
+                android:id="@+id/report_section_flags"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:text="@string/inbox_journal_report_flags"
+                android:textStyle="bold"
+                android:textSize="15sp"
+                android:textColor="@color/inbox_journal_on_surface" />
+
+            <TextView
+                android:id="@+id/report_flags"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:padding="14dp"
+                android:background="@drawable/inbox_journal_surface_card"
+                android:lineSpacingExtra="3dp"
+                android:textSize="14sp"
+                android:textColor="@color/inbox_journal_on_surface"
+                android:textIsSelectable="true" />
+
+            <TextView
+                android:id="@+id/report_section_attention"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:text="@string/inbox_journal_report_attention"
+                android:textStyle="bold"
+                android:textSize="15sp"
+                android:textColor="@color/inbox_journal_on_surface" />
+
+            <TextView
+                android:id="@+id/report_attention"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:padding="14dp"
+                android:background="@drawable/inbox_journal_surface_card"
+                android:lineSpacingExtra="3dp"
+                android:textSize="14sp"
+                android:textColor="@color/inbox_journal_on_surface"
+                android:textIsSelectable="true" />
+
+            <TextView
+                android:id="@+id/report_section_apps"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:text="@string/inbox_journal_report_apps"
+                android:textStyle="bold"
+                android:textSize="15sp"
+                android:textColor="@color/inbox_journal_on_surface" />
+
+            <LinearLayout
+                android:id="@+id/report_apps"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="vertical"
+                android:padding="8dp"
+                android:background="@drawable/inbox_journal_surface_card" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginEnd="6dp"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/inbox_journal_report_received"
+                        android:textStyle="bold"
+                        android:textSize="15sp"
+                        android:textColor="@color/inbox_journal_on_surface" />
+
+                    <TextView
+                        android:id="@+id/report_received"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:padding="12dp"
+                        android:background="@drawable/inbox_journal_surface_card"
+                        android:lineSpacingExtra="2dp"
+                        android:textSize="13sp"
+                        android:textColor="@color/inbox_journal_on_surface"
+                        android:textIsSelectable="true" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="6dp"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/inbox_journal_report_sent"
+                        android:textStyle="bold"
+                        android:textSize="15sp"
+                        android:textColor="@color/inbox_journal_on_surface" />
+
+                    <TextView
+                        android:id="@+id/report_sent"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:padding="12dp"
+                        android:background="@drawable/inbox_journal_surface_card"
+                        android:lineSpacingExtra="2dp"
+                        android:textSize="13sp"
+                        android:textColor="@color/inbox_journal_on_surface"
+                        android:textIsSelectable="true" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:text="@string/inbox_journal_report_language"
+                android:textStyle="bold"
+                android:textSize="15sp"
+                android:textColor="@color/inbox_journal_on_surface" />
+
+            <TextView
+                android:id="@+id/report_language"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:padding="14dp"
+                android:background="@drawable/inbox_journal_surface_card"
+                android:lineSpacingExtra="3dp"
+                android:textSize="14sp"
+                android:textColor="@color/inbox_journal_on_surface"
+                android:textIsSelectable="true" />
+
+            <TextView
+                android:id="@+id/report_section_flagged_out"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:text="@string/inbox_journal_report_flagged_out"
+                android:textStyle="bold"
+                android:textSize="15sp"
+                android:textColor="@color/inbox_journal_on_surface" />
+
+            <TextView
+                android:id="@+id/report_flagged_out"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:padding="14dp"
+                android:background="@drawable/inbox_journal_surface_card"
+                android:lineSpacingExtra="3dp"
+                android:textSize="13sp"
+                android:textColor="@color/inbox_journal_on_surface"
+                android:textIsSelectable="true" />
+
+            <TextView
+                android:id="@+id/report_section_flagged_in"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:text="@string/inbox_journal_report_flagged_in"
+                android:textStyle="bold"
+                android:textSize="15sp"
+                android:textColor="@color/inbox_journal_on_surface" />
+
+            <TextView
+                android:id="@+id/report_flagged_in"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:padding="14dp"
+                android:background="@drawable/inbox_journal_surface_card"
+                android:lineSpacingExtra="3dp"
+                android:textSize="13sp"
+                android:textColor="@color/inbox_journal_on_surface"
+                android:textIsSelectable="true" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:text="@string/inbox_journal_report_daily"
+                android:textStyle="bold"
+                android:textSize="15sp"
+                android:textColor="@color/inbox_journal_on_surface" />
+
+            <TextView
+                android:id="@+id/report_daily"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:padding="14dp"
+                android:background="@drawable/inbox_journal_surface_card"
+                android:lineSpacingExtra="2dp"
+                android:textSize="13sp"
+                android:textColor="@color/inbox_journal_on_surface"
+                android:textIsSelectable="true" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:text="@string/inbox_journal_report_summary"
+                android:textStyle="bold"
+                android:textSize="15sp"
+                android:textColor="@color/inbox_journal_on_surface" />
+
+            <TextView
+                android:id="@+id/report_summary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:padding="14dp"
+                android:background="@drawable/inbox_journal_surface_card"
+                android:lineSpacingExtra="4dp"
+                android:textSize="15sp"
+                android:textColor="@color/inbox_journal_on_surface"
+                android:textIsSelectable="true" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:text="@string/inbox_journal_report_threads"
+                android:textStyle="bold"
+                android:textSize="15sp"
+                android:textColor="@color/inbox_journal_on_surface" />
+
+            <TextView
+                android:id="@+id/report_threads"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:layout_marginBottom="12dp"
+                android:padding="14dp"
+                android:background="@drawable/inbox_journal_surface_card"
+                android:lineSpacingExtra="3dp"
+                android:textSize="13sp"
+                android:textColor="@color/inbox_journal_on_surface"
+                android:textIsSelectable="true" />
+        </LinearLayout>
+    </ScrollView>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:padding="16dp"
+        android:background="@color/inbox_journal_bg">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/report_pin"
+            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginEnd="8dp"
+            android:text="@string/inbox_journal_pin" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/report_export"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/inbox_journal_export_report" />
+    </LinearLayout>
+</LinearLayout>

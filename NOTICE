@@ -1,0 +1,13 @@
+BMobile Inbox AI — Third-Party Notices
+
+This product includes software developed by third parties. See OPEN_SOURCE.md
+for component list and licenses.
+
+On-device inference uses llama.cpp (MIT) via libbmobile_tutor_llama_jni shared
+with BMobile Study Helper / Tutor.
+
+Model weights are downloaded separately at user request from configured URLs in
+assets/model_catalog.json (user-initiated network access only).
+
+UI expand/collapse animation inspired by ShareButton (kayan1990, Apache 2.0):
+https://github.com/kayan1990/ShareButton

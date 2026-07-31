@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/journal_nav_home"
+        android:icon="@android:drawable/ic_menu_today"
+        android:title="@string/inbox_journal_nav_home" />
+    <item
+        android:id="@+id/journal_nav_trends"
+        android:icon="@android:drawable/ic_menu_sort_by_size"
+        android:title="@string/inbox_journal_nav_trends" />
+    <item
+        android:id="@+id/journal_nav_hits"
+        android:icon="@android:drawable/ic_menu_info_details"
+        android:title="@string/inbox_journal_nav_hits" />
+    <item
+        android:id="@+id/journal_nav_reports"
+        android:icon="@android:drawable/ic_menu_agenda"
+        android:title="@string/inbox_journal_nav_reports" />
+    <item
+        android:id="@+id/journal_nav_more"
+        android:icon="@android:drawable/ic_menu_manage"
+        android:title="@string/inbox_journal_nav_more" />
+</menu>
