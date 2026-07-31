@@ -31,7 +31,21 @@ public final class BootReceiver extends BroadcastReceiver {
                 new JournalStore(context).ensureDefaultWords();
                 new JournalStore(context).purgeOld(retention);
             }
-            new MessageStore(context).purgeOldUnsaved(retention);
+            MessageStore store = new MessageStore(context);
+            store.purgeOldUnsaved(retention);
+            // One-shot cleanup: SafeAlert / Study Helper must never sit in the feed.
+            store.deleteByPackage("com.bmobile.safealert");
+            store.deleteByPackage("com.bmobile.tutor");
+            store.deleteByPackage("com.bmobile.photocheck");
+            // Product default: no shade digests (feed stays). Migrate once so dogfood
+            // devices that inherited digest=1 stop posting morning/evening noise.
+            android.content.SharedPreferences bootPrefs = context.getApplicationContext()
+                    .getSharedPreferences("inbox_boot_migrate", Context.MODE_PRIVATE);
+            if (!bootPrefs.getBoolean("digest_off_v1", false)) {
+                InboxSystemSettings.putInt(context, InboxSettings.KEY_DIGEST_ENABLED, 0);
+                bootPrefs.edit().putBoolean("digest_off_v1", true).apply();
+            }
+            InboxNotifications.cancelAll(context);
             InboxDigestScheduler.reschedule(context);
             InboxCatchupReceiver.InboxCatchupScheduler.reschedule(context);
             JournalReportScheduler.reschedule(context);

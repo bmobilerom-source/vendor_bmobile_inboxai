@@ -28,7 +28,8 @@ public final class InboxPackageAllowlist {
 
     /** Default when allowlist is on and list is empty — SMS + major messengers/social. */
     public static final String DEFAULT_PACKAGES =
-            "dev.octoshrimpy.quik.fdroid,"
+            "org.fossify.messages,"
+                    + "dev.octoshrimpy.quik.fdroid,"
                     + "dev.octoshrimpy.quik,"
                     + "com.android.messaging,"
                     + "com.android.mms,"
@@ -170,6 +171,10 @@ public final class InboxPackageAllowlist {
             case "com.chrome.beta":
             case "com.android.browser":
             case "org.mozilla.firefox":
+            // ROM siblings — never treat as messaging (SafeAlert FGS / Study Helper overlay).
+            case "com.bmobile.safealert":
+            case "com.bmobile.tutor":
+            case "com.bmobile.photocheck":
                 return true;
             default:
                 if (pkg.contains("download")) {

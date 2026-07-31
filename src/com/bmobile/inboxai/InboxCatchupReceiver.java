@@ -62,6 +62,10 @@ public final class InboxCatchupReceiver extends BroadcastReceiver {
     }
 
     private static void postCatchupNotification(Context context, List<MessageRecord> items) {
+        // Catch-up shade posts follow the same parent "notifications" toggle as summaries.
+        if (!InboxSettings.isOutputNotif(context)) {
+            return;
+        }
         NotificationManager nm = context.getSystemService(NotificationManager.class);
         if (nm == null) {
             return;

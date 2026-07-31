@@ -42,7 +42,7 @@ public final class MessageStore {
     private final MessageDatabaseHelper mHelper;
 
     public MessageStore(Context context) {
-        mHelper = new MessageDatabaseHelper(context.getApplicationContext());
+        mHelper = MessageDatabaseHelper.getInstance(context);
     }
 
     public long insert(MessageRecord record) {
@@ -330,6 +330,15 @@ public final class MessageStore {
 
     public void eraseAll() {
         mHelper.getWritableDatabase().delete(MessageDatabaseHelper.TABLE, null, null);
+    }
+
+    /** Drop rows for packages that must never appear in the feed (e.g. SafeAlert noise). */
+    public int deleteByPackage(String packageName) {
+        if (TextUtils.isEmpty(packageName)) {
+            return 0;
+        }
+        return mHelper.getWritableDatabase().delete(MessageDatabaseHelper.TABLE,
+                "package_name = ?", new String[] {packageName});
     }
 
     public void purgeOldUnsaved(int retentionDays) {

@@ -46,6 +46,8 @@ public final class InboxSettings {
     public static final String KEY_AOD_LINE = "bmobile_inboxai_aod_line";
     public static final String KEY_AOD_UPDATED = "bmobile_inboxai_aod_updated";
     public static final String KEY_FEED_VIEW = "bmobile_inboxai_feed_view";
+    /** Epoch millis of last successful Privacy erase (Settings / GDPR UI). */
+    public static final String KEY_LAST_ERASE_MS = "bmobile_inboxai_last_erase_ms";
 
     public static final String SOURCE_SMS = "sms";
     public static final String SOURCE_NOTIFICATION = "notification";
@@ -63,7 +65,8 @@ public final class InboxSettings {
     }
 
     public static boolean isOutputNotif(android.content.Context context) {
-        return Settings.System.getInt(context.getContentResolver(), KEY_OUT_NOTIF, 1) == 1;
+        // Off by default — summaries live in the feed/overlay; shade stays clear.
+        return Settings.System.getInt(context.getContentResolver(), KEY_OUT_NOTIF, 0) == 1;
     }
 
     public static boolean isOutputFeed(android.content.Context context) {
@@ -78,12 +81,14 @@ public final class InboxSettings {
         return Settings.System.getInt(context.getContentResolver(), KEY_OUT_AOD, 0) == 1;
     }
 
+    /** Default on — overlays already gated to language-flagged / critical-urgent only. */
     public static boolean overlayUrgentOnly(android.content.Context context) {
-        return Settings.System.getInt(context.getContentResolver(), KEY_OVERLAY_URGENT_ONLY, 0) == 1;
+        return Settings.System.getInt(context.getContentResolver(), KEY_OVERLAY_URGENT_ONLY, 1) == 1;
     }
 
     public static boolean digestEnabled(android.content.Context context) {
-        return Settings.System.getInt(context.getContentResolver(), KEY_DIGEST_ENABLED, 1) == 1;
+        // Default off — shade digests were noisy; feed/journal remain available in Settings.
+        return Settings.System.getInt(context.getContentResolver(), KEY_DIGEST_ENABLED, 0) == 1;
     }
 
     public static int digestMorningHour(android.content.Context context) {
