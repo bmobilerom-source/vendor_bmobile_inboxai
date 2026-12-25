@@ -9,3 +9,6 @@
 
 PRODUCT_PACKAGES += \
     BMobileInboxAi
+
+# Branding Studio ROM apps page: drop unchecked packages from this makefile's list.
+-include vendor/branding/filter-packages.mk
